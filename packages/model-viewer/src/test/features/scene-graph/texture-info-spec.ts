@@ -16,7 +16,9 @@
 import '../../renderer-gate.js';
 
 import {expect} from 'chai';
+import {LinearSRGBColorSpace, SRGBColorSpace} from 'three';
 
+import {$threeTexture} from '../../../features/scene-graph/image.js';
 import {TextureInfo} from '../../../features/scene-graph/texture-info.js';
 import {ModelViewerElement} from '../../../model-viewer.js';
 import {waitForEvent} from '../../../utilities.js';
@@ -69,6 +71,48 @@ suite('scene-graph/texture-info', () => {
       // Clearing a texture, the normal texture _should_ be null again.
       emptyTextureInfo.setTexture(null);
       expect(emptyTextureInfo.texture).to.be.null;
+    });
+
+    test('setTexture sets the color space the slot expects', async () => {
+      const material = element.model!.materials[0];
+      const {baseColorTexture, metallicRoughnessTexture} =
+          material.pbrMetallicRoughness;
+      const colorSlots = {
+        baseColorTexture,
+        emissiveTexture: material.emissiveTexture,
+        sheenColorTexture: material.sheenColorTexture,
+      };
+      const dataSlots = {
+        metallicRoughnessTexture,
+        normalTexture: material.normalTexture,
+        occlusionTexture: material.occlusionTexture,
+        clearcoatTexture: material.clearcoatTexture,
+        clearcoatRoughnessTexture: material.clearcoatRoughnessTexture,
+        clearcoatNormalTexture: material.clearcoatNormalTexture,
+        sheenRoughnessTexture: material.sheenRoughnessTexture,
+        transmissionTexture: material.transmissionTexture,
+        thicknessTexture: material.thicknessTexture,
+        specularTexture: material.specularTexture,
+        iridescenceTexture: material.iridescenceTexture,
+        iridescenceThicknessTexture: material.iridescenceThicknessTexture,
+        anisotropyTexture: material.anisotropyTexture,
+      };
+
+      const colorSpaceAfterSetTexture = async (textureInfo: TextureInfo) => {
+        const texture = await element.createTexture(assetPath(
+            'models/glTF-Sample-Assets/Models/BoxTextured/glTF/CesiumLogoFlat.png'));
+        textureInfo.setTexture(texture);
+        return texture!.source[$threeTexture].colorSpace;
+      };
+
+      for (const [name, textureInfo] of Object.entries(colorSlots)) {
+        expect(await colorSpaceAfterSetTexture(textureInfo))
+            .to.be.eq(SRGBColorSpace, name);
+      }
+      for (const [name, textureInfo] of Object.entries(dataSlots)) {
+        expect(await colorSpaceAfterSetTexture(textureInfo))
+            .to.be.eq(LinearSRGBColorSpace, name);
+      }
     });
 
     test(
