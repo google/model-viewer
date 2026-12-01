@@ -1,0 +1,17 @@
+commit 13c3c9821c9f97b1901ed2956f4e16b9f2477dbc
+Author: Frank <8014077+Frank3K@users.noreply.github.com>
+Date:   Tue Dec 1 19:44:39 2026 +0100
+
+    fix(effects): show the glitch mode fallback hint in the error message (#5221)
+    
+    * fix(effects): show the glitch mode fallback hint in the error message
+    
+    A stray unary plus turned the appended hint into NaN, so an invalid
+    glitch-effect mode logged "…NaN" instead of "mode defaulting to
+    'sporadic'".
+    
+    * test(effects): add glitch-spec and reset invalid mode to sporadic
+    
+    ---------
+    
+    Co-authored-by: Diego Teran <dteran@google.com>
