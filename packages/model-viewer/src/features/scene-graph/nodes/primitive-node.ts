@@ -161,6 +161,12 @@ export class PrimitiveNode extends Node {
     }
     if (this.variantToMaterialMap != null && this.modelVariants.has(name)) {
       const modelVariants = this.modelVariants.get(name)!;
+      // A primitive without a mapping for the active variant uses its default
+      // material, see
+      // https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_materials_variants#mappings
+      if (!this.variantToMaterialMap.has(modelVariants.index)) {
+        return this.setActiveMaterial(this.initialMaterialIdx);
+      }
       return this.enableVariantHelper(modelVariants.index);
     }
     return null;
