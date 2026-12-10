@@ -233,6 +233,50 @@ suite('ModelViewerElementBase', () => {
       expect(elements[2].modelIsVisible).to.be.true;
     });
 
+    test(
+        'keeps canvas aligned at top-left under dir=rtl with wider sibling',
+        async () => {
+          const rtlWrapper = document.createElement('div');
+          rtlWrapper.setAttribute('dir', 'rtl');
+          rtlWrapper.style.width = '500px';
+          document.body.insertBefore(rtlWrapper, document.body.firstChild);
+
+          const first = new ModelViewerElement();
+          first.style.width = '150px';
+          first.style.height = '150px';
+          first.src = assetPath('models/cube.gltf');
+
+          const second = new ModelViewerElement();
+          second.style.width = '400px';
+          second.style.height = '150px';
+          second.src = assetPath('models/cube.gltf');
+
+          rtlWrapper.appendChild(first);
+          rtlWrapper.appendChild(second);
+
+          try {
+            await Promise.all([
+              waitForEvent(first, 'load'),
+              waitForEvent(second, 'load'),
+            ]);
+            await until(() => {
+              return parseFloat(first[$scene].canvas.style.width) >= 400;
+            });
+            await timePasses();
+
+            const container = first.shadowRoot!.querySelector('.container')!;
+            const containerRect = container.getBoundingClientRect();
+            const canvasRect = first[$scene].canvas.getBoundingClientRect();
+
+            expect(Math.round(canvasRect.left))
+                .to.be.equal(Math.round(containerRect.left));
+            expect(Math.round(canvasRect.top))
+                .to.be.equal(Math.round(containerRect.top));
+          } finally {
+            rtlWrapper.remove();
+          }
+        });
+
     test.skip('only models visible in the viewport', async () => {
       // IntersectionObserver needs to set appropriate
       // visibility on the scene, lots of timing issues when
