@@ -534,7 +534,7 @@ export class SmoothControls extends EventDispatcher<{
     if (!this._disableZoom) {
       const touchDistance =
           this.twoTouchDistance(this.pointers[0], this.pointers[1]);
-      const deltaZoom = ZOOM_SENSITIVITY * this.zoomSensitivity *
+      const deltaZoom = ZOOM_SENSITIVITY * Math.abs(this.zoomSensitivity) *
           (this.lastSeparation - touchDistance) * 50 / this.scene.height;
       this.lastSeparation = touchDistance;
 

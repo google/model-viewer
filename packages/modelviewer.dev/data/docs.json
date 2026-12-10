@@ -518,7 +518,7 @@
       {
         "name": "zoom-sensitivity",
         "htmlName": "zoomSensitivity",
-        "description": "Adjusts the speed of zoom interactions.",
+        "description": "Adjusts the speed of zoom interactions. Negative values reverse wheel and keyboard zoom direction without reversing touch pinch-to-zoom.",
         "default": {
           "default": "1",
           "options": "any number"
