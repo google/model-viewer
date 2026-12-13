@@ -376,7 +376,7 @@ canvas {
     </div>
   </div>
 </div>
-<div class="screen-reader-only" role="region" aria-label="Live announcements">
+<div class="screen-reader-only">
   <span id="status" role="status"></span>
 </div>`;
 
