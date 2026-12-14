@@ -20,6 +20,7 @@ import {LoopRepeat, Matrix4, Mesh, SphereGeometry, Vector3} from 'three';
 
 import {$scene} from '../../model-viewer-base.js';
 import {ModelViewerElement} from '../../model-viewer.js';
+import {$evictionPolicy, CachingGLTFLoader} from '../../three-components/CachingGLTFLoader.js';
 import {ModelScene} from '../../three-components/ModelScene.js';
 import {assetPath} from '../helpers.js';
 
@@ -140,6 +141,24 @@ suite('ModelScene', () => {
       test('a non-numeric string warns', () => {
         expect(repetitionWarnings('abc')).to.have.lengthOf(1);
       });
+    });
+  });
+
+  suite('setSource', () => {
+    test('releases a model whose load was superseded by a new src', async () => {
+      const first = assetPath('models/Astronaut.glb');
+      const policy = CachingGLTFLoader[$evictionPolicy];
+      const retainers = policy.retainerCount(first);
+
+      const superseded = scene.setSource(first);
+      await scene.setSource(assetPath('models/cube.gltf'));
+      await superseded;
+      // The cancelled load finishes in the loader after setSource returns.
+      await CachingGLTFLoader.cache.get(first);
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(scene.url).to.be.equal(assetPath('models/cube.gltf'));
+      expect(policy.retainerCount(first)).to.be.equal(retainers);
     });
   });
 
