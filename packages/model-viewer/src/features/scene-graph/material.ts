@@ -435,8 +435,22 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
   }
 
   // KHR_materials_sheen
-  get sheenColorFactor(): RGB {
+  private ensureSheenColor(): void {
     this[$ensureMaterialIsLoaded]();
+    // A glTF material can map to multiple meshes. Check all of them before
+    // changing any color, since standard materials don't have sheenColor.
+    for (const material of this[$correlatedObjects] as
+         Set<MeshPhysicalMaterial>) {
+      if (material.sheenColor == null) {
+        throw new Error(
+            `Material "${this.name}" does not support sheen color. ` +
+            'Use a glTF material with KHR_materials_sheen.');
+      }
+    }
+  }
+
+  get sheenColorFactor(): RGB {
+    this.ensureSheenColor();
     return (this[$backingThreeMaterial].sheenColor.toArray() as RGB);
   }
   get sheenColorTexture(): TextureInfo {
@@ -455,7 +469,7 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
   }
 
   setSheenColorFactor(rgb: RGB|string) {
-    this[$ensureMaterialIsLoaded]();
+    this.ensureSheenColor();
     const color = this.colorFromRgb(rgb);
     for (const material of this[$correlatedObjects] as
          Set<MeshPhysicalMaterial>) {
