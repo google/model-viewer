@@ -27,7 +27,7 @@ type CorrelatedObjects = Set<Object3D>|Set<Material>|Set<Texture>;
  * serializability.
  */
 export class ThreeDOMElement {
-  readonly[$onUpdate]: () => void;
+  readonly[$onUpdate]: (shadowChanged?: boolean) => void;
   // The Three.js scene graph construct for this element.
   [$correlatedObjects]: CorrelatedObjects;
 

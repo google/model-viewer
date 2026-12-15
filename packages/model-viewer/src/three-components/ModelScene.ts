@@ -1345,7 +1345,7 @@ export class ModelScene extends Scene {
     }
   }
 
-  private queueShadowRender() {
+  queueShadowRender() {
     if (this.shadow != null) {
       this.shadow.needsUpdate = true;
     }
