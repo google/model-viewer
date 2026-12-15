@@ -81,8 +81,8 @@ export default class TextureUtils {
 
   async getLottieLoader(withCredentials: boolean): Promise<any> {
     if (this._lottieLoader == null) {
-      const {LottieLoader} =
-          await import(/* webpackIgnore: true */ this.lottieLoaderUrl);
+      const {LottieLoader} = await import(
+          /* webpackIgnore: true */ /* @vite-ignore */ this.lottieLoaderUrl);
       this._lottieLoader = new LottieLoader() as Loader;
     }
     this._lottieLoader.setWithCredentials(withCredentials);
