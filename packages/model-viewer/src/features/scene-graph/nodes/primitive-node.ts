@@ -12,15 +12,27 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import {Material as ThreeMaterial, Mesh, MeshPhysicalMaterial} from 'three';
+import {BufferGeometry, Material as ThreeMaterial, Mesh, MeshPhysicalMaterial} from 'three';
 import {GLTFParser, GLTFReference} from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import {CorrelatedSceneGraph} from '../../../three-components/gltf-instance/correlated-scene-graph.js';
 import {KHRMaterialsVariants, Primitive} from '../../../three-components/gltf-instance/gltf-2.0.js';
 import {UserDataVariantMapping} from '../../../three-components/gltf-instance/VariantMaterialLoaderPlugin.js';
-import {$getLoadedMaterial, $variantIndices, Material} from '../material.js';
+import {$finalMaterials, $getLoadedMaterial, $variantIndices, Material} from '../material.js';
 import {VariantData} from '../model.js';
 import {$correlatedObjects} from '../three-dom-element.js';
+
+// Bitmask flags mirroring GLTFParser.assignFinalMaterial() mesh requirements.
+const DERIVATIVE_TANGENTS = 1;
+const VERTEX_COLORS = 2;
+const FLAT_SHADING = 4;
+
+function getFinalMaterialKey(geometry: BufferGeometry): number {
+  const {attributes} = geometry;
+  return (attributes.tangent == null ? DERIVATIVE_TANGENTS : 0) |
+      (attributes.color != null ? VERTEX_COLORS : 0) |
+      (attributes.normal == null ? FLAT_SHADING : 0);
+}
 
 // Defines the base level node methods and data.
 export class Node {
@@ -59,6 +71,9 @@ export class PrimitiveNode extends Node {
     if (materialMappings.materials != null) {
       this.initialMaterialIdx = this.activeMaterialIdx =
           materialMappings.materials;
+      mvMaterials[this.initialMaterialIdx]?.[$finalMaterials].set(
+          getFinalMaterialKey(mesh.geometry),
+          mesh.material as MeshPhysicalMaterial);
     } else {
       console.error(
           `Primitive (${mesh.name}) missing initial material reference.`);
@@ -133,15 +148,39 @@ export class PrimitiveNode extends Node {
       const backingMaterials =
           mvMaterial[$correlatedObjects] as Set<MeshPhysicalMaterial>;
 
-      const baseMaterial = await mvMaterial[$getLoadedMaterial]();
-      if (baseMaterial != null) {
-        this.mesh.material = baseMaterial;
-      } else {
-        this.mesh.material = backingMaterials.values().next().value!;
+      await mvMaterial[$getLoadedMaterial]();
+
+      const targetKey = getFinalMaterialKey(this.mesh.geometry);
+      const finalMaterials = mvMaterial[$finalMaterials];
+      let finalMaterial = finalMaterials.get(targetKey);
+
+      if (finalMaterial == null) {
+        const source = finalMaterials.entries().next().value;
+        if (source != null) {
+          const [sourceKey, sourceMaterial] = source;
+          finalMaterial = sourceMaterial.clone();
+          finalMaterial.vertexColors = (targetKey & VERTEX_COLORS) !== 0;
+          if ('flatShading' in finalMaterial) {
+            finalMaterial.flatShading = (targetKey & FLAT_SHADING) !== 0;
+          }
+          if (((sourceKey ^ targetKey) & DERIVATIVE_TANGENTS) !== 0) {
+            if (finalMaterial.normalScale != null) {
+              finalMaterial.normalScale.y *= -1;
+            }
+            if (finalMaterial.clearcoatNormalScale != null) {
+              finalMaterial.clearcoatNormalScale.y *= -1;
+            }
+          }
+        } else {
+          this.mesh.material = backingMaterials.values().next().value!;
+          this.parser.assignFinalMaterial(this.mesh);
+          finalMaterial = this.mesh.material as MeshPhysicalMaterial;
+        }
+        finalMaterials.set(targetKey, finalMaterial);
       }
 
-      this.parser.assignFinalMaterial(this.mesh);
-      backingMaterials.add(this.mesh.material as MeshPhysicalMaterial);
+      this.mesh.material = finalMaterial;
+      backingMaterials.add(finalMaterial);
       this.activeMaterialIdx = material;
     }
     return this.mesh.material as ThreeMaterial;
