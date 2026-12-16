@@ -244,7 +244,8 @@ suite('Animation', () => {
       const speed = 8;
 
       // Appends the animation and resolves when it has finished.
-      const playToEnd = async (options: {}) => {
+      const playToEnd = async (
+          options: Parameters<ModelViewerElement['appendAnimation']>[1]) => {
         const finished = waitForEvent(element, 'finished');
         element.appendAnimation(name, options);
         await finished;
