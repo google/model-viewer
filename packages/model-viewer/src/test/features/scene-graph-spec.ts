@@ -16,7 +16,7 @@
 import '../renderer-gate.js';
 
 import {expect} from 'chai';
-import {Mesh, MeshStandardMaterial} from 'three';
+import {Mesh, MeshPhysicalMaterial, MeshStandardMaterial} from 'three';
 
 import {$currentGLTF} from '../../features/scene-graph.js';
 import {$primitivesList} from '../../features/scene-graph/model.js';
@@ -42,8 +42,9 @@ function getGLTFRoot(scene: ModelScene, hasBeenExportedOnce = false) {
   // gives us a Group, but if the exporter doesn't get a Scene, then it
   // wraps everything in an "AuxScene" node. Feels like a three.js bug.
   // With multi-model we added an extra grouping level globally.
-  if (!hasBeenExportedOnce)
+  if (!hasBeenExportedOnce) {
     return scene.model!;
+  }
 
   // If exported, check for the extra node wrapper (AuxScene or otherwise).
   if (scene.model!.children.length === 1 &&
@@ -59,6 +60,134 @@ function getGLTFRoot(scene: ModelScene, hasBeenExportedOnce = false) {
   }
 
   return scene.model!;
+}
+
+// Four single-triangle primitives with distinct geometry attributes:
+// 0: plain (no tangents, no vertex colors, smooth normals)
+// 1: colored (no tangents, vertex colors, smooth normals)
+// 2: flat (no tangents, no vertex colors, no normals -> flatShading)
+// 3: tangent (explicit tangents, no vertex colors, smooth normals)
+function geometryAttributeVariantsURL(): string {
+  const positions = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+  const normals = [0, 0, 1, 0, 0, 1, 0, 0, 1];
+  const colors = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const tangents = [1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1];
+  const bytes = new Uint8Array(
+      new Float32Array([...positions, ...normals, ...colors, ...tangents])
+          .buffer);
+  const gltf = {
+    asset: {version: '2.0'},
+    extensionsUsed: ['KHR_materials_variants', 'KHR_materials_clearcoat'],
+    extensions: {
+      KHR_materials_variants: {
+        variants: [
+          {name: 'Swap'},
+          {name: 'SwapTangent'},
+          {name: 'SwapFlat'},
+          {name: 'Lazy'},
+        ]
+      }
+    },
+    scene: 0,
+    scenes: [{nodes: [0, 1, 2, 3]}],
+    nodes: [{mesh: 0}, {mesh: 1}, {mesh: 2}, {mesh: 3}],
+    meshes: [
+      {
+        primitives: [{
+          attributes: {POSITION: 0, NORMAL: 1},
+          material: 0,
+          extensions: {
+            KHR_materials_variants: {
+              mappings: [
+                {material: 1, variants: [0]},
+                {material: 3, variants: [1]},
+                {material: 2, variants: [2]},
+                {material: 4, variants: [3]},
+              ]
+            }
+          }
+        }]
+      },
+      {
+        primitives: [{
+          attributes: {POSITION: 0, NORMAL: 1, COLOR_0: 2},
+          material: 1,
+          extensions: {
+            KHR_materials_variants: {
+              mappings: [
+                {material: 0, variants: [0]},
+                {material: 4, variants: [3]},
+              ]
+            }
+          }
+        }]
+      },
+      {
+        primitives: [{
+          attributes: {POSITION: 0},
+          material: 2,
+          extensions: {
+            KHR_materials_variants: {
+              mappings: [{material: 0, variants: [0]}]
+            }
+          }
+        }]
+      },
+      {
+        primitives: [{
+          attributes: {POSITION: 0, NORMAL: 1, TANGENT: 3},
+          material: 3,
+          extensions: {
+            KHR_materials_variants: {
+              mappings: [
+                {material: 0, variants: [0]},
+                {material: 4, variants: [3]},
+              ]
+            }
+          }
+        }]
+      },
+    ],
+    materials: [
+      {
+        name: 'plain',
+        extensions: {KHR_materials_clearcoat: {clearcoatFactor: 1}}
+      },
+      {name: 'colored'},
+      {name: 'flat'},
+      {name: 'tangent'},
+      {
+        name: 'lazy',
+        extensions: {KHR_materials_clearcoat: {clearcoatFactor: 1}}
+      },
+    ],
+    buffers: [{
+      byteLength: bytes.length,
+      uri: 'data:application/octet-stream;base64,' +
+          btoa(String.fromCharCode(...bytes))
+    }],
+    bufferViews: [
+      {buffer: 0, byteOffset: 0, byteLength: 36},
+      {buffer: 0, byteOffset: 36, byteLength: 36},
+      {buffer: 0, byteOffset: 72, byteLength: 36},
+      {buffer: 0, byteOffset: 108, byteLength: 48},
+    ],
+    accessors: [
+      {
+        bufferView: 0,
+        componentType: 5126,
+        count: 3,
+        type: 'VEC3',
+        min: [0, 0, 0],
+        max: [1, 1, 0]
+      },
+      {bufferView: 1, componentType: 5126, count: 3, type: 'VEC3'},
+      {bufferView: 2, componentType: 5126, count: 3, type: 'VEC3'},
+      {bufferView: 3, componentType: 5126, count: 3, type: 'VEC4'},
+    ],
+  };
+  return URL.createObjectURL(
+      new Blob([JSON.stringify(gltf)], {type: 'model/gltf+json'}));
 }
 
 suite('SceneGraph', () => {
@@ -198,9 +327,9 @@ suite('SceneGraph', () => {
             // Finds the first primitive with material 0 assigned.
             for (const primitive of element.model![$primitivesList]) {
               if (primitive.variantInfo != null &&
-                  primitive.initialMaterialIdx == 0) {
+                  primitive.initialMaterialIdx === 0) {
                 primitiveNode = primitive;
-                return;
+                break;
               }
             }
 
@@ -210,7 +339,7 @@ suite('SceneGraph', () => {
             element.variantName = 'Yellow Red';
             await waitForEvent(element, 'variant-applied');
             expect((primitiveNode!.mesh.material as MeshStandardMaterial).name)
-                .equal('red');
+                .equal('yellow');
 
             // Switches to null variant.
             element.variantName = null;
@@ -232,7 +361,171 @@ suite('SceneGraph', () => {
         expect(gltfRoot.children[0].userData.variantMaterials.size).to.be.eq(3);
         expect(gltfRoot.children[1].userData.variantMaterials.size).to.be.eq(3);
       });
+
+      test('keeps the normal scale when switching variants', async () => {
+        const meshes = getGLTFRoot(element[$scene]).children as Mesh[];
+        const normalScaleY = (mesh: Mesh) =>
+            (mesh.material as MeshStandardMaterial).normalScale.y;
+        // These primitives have no tangents, so three.js flips the normal
+        // scale's y component of the materials it assigns to them.
+        const initial = meshes.map(normalScaleY);
+        expect(initial).to.be.eql([-1, -1]);
+        const initialMaterials = meshes.map((mesh) => mesh.material);
+
+        const variants = [
+          'Yellow Red',
+          'Purple Yellow',
+          'Yellow Yellow',
+          'Yellow Red',
+          null
+        ];
+        for (const variant of variants) {
+          element.variantName = variant;
+          await waitForEvent(element, 'variant-applied');
+          expect(meshes.map(normalScaleY), `variant ${variant}`)
+              .to.be.eql(initial);
+        }
+        expect(meshes.map((mesh) => mesh.material))
+            .to.have.ordered.members(initialMaterials);
+      });
     });
+
+    suite(
+        'with variants shared across primitives with different attributes',
+        () => {
+          let modelUrl: string;
+
+          setup(async () => {
+            modelUrl = geometryAttributeVariantsURL();
+            element.src = modelUrl;
+            await waitForEvent(element, 'load');
+            await rafPasses();
+          });
+
+          teardown(() => {
+            URL.revokeObjectURL(modelUrl);
+          });
+
+          test(
+              'preserves normal scale across differing primitive attributes',
+              async () => {
+                const meshes = getGLTFRoot(element[$scene]).children as Mesh[];
+                const [plainMesh, coloredMesh, flatMesh, tangentMesh] = meshes;
+                const initialMaterials = meshes.map((mesh) => mesh.material);
+
+                expect(
+                    (plainMesh.material as MeshPhysicalMaterial).normalScale.y)
+                    .to.be.eq(-1);
+                expect((plainMesh.material as MeshPhysicalMaterial)
+                           .clearcoatNormalScale.y)
+                    .to.be.eq(-1);
+                expect((coloredMesh.material as MeshStandardMaterial)
+                           .vertexColors)
+                    .to.be.true;
+                expect((flatMesh.material as MeshStandardMaterial).flatShading)
+                    .to.be.true;
+                expect((tangentMesh.material as MeshStandardMaterial)
+                           .normalScale.y)
+                    .to.be.eq(1);
+
+                // 'Swap' moves 'plain' (no tangents, no color, smooth) onto the
+                // colored, flat, and tangent primitives, and moves 'colored'
+                // onto the plain primitive.
+                element.variantName = 'Swap';
+                await waitForEvent(element, 'variant-applied');
+
+                const plainOnColored =
+                    coloredMesh.material as MeshPhysicalMaterial;
+                expect(plainOnColored.name).to.be.eq('plain');
+                expect(plainOnColored.vertexColors).to.be.true;
+                expect(plainOnColored.flatShading).to.be.false;
+                expect(plainOnColored.normalScale.y).to.be.eq(-1);
+                expect(plainOnColored.clearcoatNormalScale.y).to.be.eq(-1);
+
+                const coloredOnPlain =
+                    plainMesh.material as MeshStandardMaterial;
+                expect(coloredOnPlain.name).to.be.eq('colored');
+                expect(coloredOnPlain.vertexColors).to.be.false;
+                expect(coloredOnPlain.flatShading).to.be.false;
+                expect(coloredOnPlain.normalScale.y).to.be.eq(-1);
+
+                const plainOnFlat = flatMesh.material as MeshPhysicalMaterial;
+                expect(plainOnFlat.name).to.be.eq('plain');
+                expect(plainOnFlat.vertexColors).to.be.false;
+                expect(plainOnFlat.flatShading).to.be.true;
+                expect(plainOnFlat.normalScale.y).to.be.eq(-1);
+                expect(plainOnFlat.clearcoatNormalScale.y).to.be.eq(-1);
+
+                const plainOnTangent =
+                    tangentMesh.material as MeshPhysicalMaterial;
+                expect(plainOnTangent.name).to.be.eq('plain');
+                expect(plainOnTangent.vertexColors).to.be.false;
+                expect(plainOnTangent.flatShading).to.be.false;
+                expect(plainOnTangent.normalScale.y).to.be.eq(1);
+                expect(plainOnTangent.clearcoatNormalScale.y).to.be.eq(1);
+
+                // 'SwapTangent' moves 'tangent' (explicit tangents) onto the
+                // plain primitive (no tangents).
+                element.variantName = 'SwapTangent';
+                await waitForEvent(element, 'variant-applied');
+
+                const tangentOnPlain =
+                    plainMesh.material as MeshStandardMaterial;
+                expect(tangentOnPlain.name).to.be.eq('tangent');
+                expect(tangentOnPlain.normalScale.y).to.be.eq(-1);
+
+                // 'SwapFlat' moves 'flat' (flatShading) onto the plain
+                // primitive (smooth normals).
+                element.variantName = 'SwapFlat';
+                await waitForEvent(element, 'variant-applied');
+
+                const flatOnPlain = plainMesh.material as MeshStandardMaterial;
+                expect(flatOnPlain.name).to.be.eq('flat');
+                expect(flatOnPlain.flatShading).to.be.false;
+                expect(flatOnPlain.normalScale.y).to.be.eq(-1);
+
+                // 'Lazy' applies an initially unloaded material across plain,
+                // colored, and tangent primitives.
+                element.variantName = 'Lazy';
+                await waitForEvent(element, 'variant-applied');
+
+                const lazyOnPlain = plainMesh.material as MeshPhysicalMaterial;
+                expect(lazyOnPlain.name).to.be.eq('lazy');
+                expect(lazyOnPlain.vertexColors).to.be.false;
+                expect(lazyOnPlain.normalScale.y).to.be.eq(-1);
+                expect(lazyOnPlain.clearcoatNormalScale.y).to.be.eq(-1);
+
+                const lazyOnColored =
+                    coloredMesh.material as MeshPhysicalMaterial;
+                expect(lazyOnColored.name).to.be.eq('lazy');
+                expect(lazyOnColored.vertexColors).to.be.true;
+                expect(lazyOnColored.normalScale.y).to.be.eq(-1);
+                expect(lazyOnColored.clearcoatNormalScale.y).to.be.eq(-1);
+
+                const lazyOnTangent =
+                    tangentMesh.material as MeshPhysicalMaterial;
+                expect(lazyOnTangent.name).to.be.eq('lazy');
+                expect(lazyOnTangent.vertexColors).to.be.false;
+                expect(lazyOnTangent.normalScale.y).to.be.eq(1);
+                expect(lazyOnTangent.clearcoatNormalScale.y).to.be.eq(1);
+
+                // Scene-graph edits propagate to every derived instance.
+                element.model!.getMaterialByName('lazy')!.pbrMetallicRoughness
+                    .setBaseColorFactor([0.25, 0.5, 0.75, 1]);
+                expect(lazyOnPlain.color)
+                    .to.include({r: 0.25, g: 0.5, b: 0.75});
+                expect(lazyOnColored.color)
+                    .to.include({r: 0.25, g: 0.5, b: 0.75});
+                expect(lazyOnTangent.color)
+                    .to.include({r: 0.25, g: 0.5, b: 0.75});
+
+                // Reverting to null restores the initial materials unchanged.
+                element.variantName = null;
+                await waitForEvent(element, 'variant-applied');
+                expect(meshes.map((mesh) => mesh.material))
+                    .to.have.ordered.members(initialMaterials);
+              });
+        });
 
     suite(
         'with a loaded model containing a mesh with multiple primitives',
@@ -268,9 +561,9 @@ suite('SceneGraph', () => {
                 // Finds the first primitive with material 0 assigned.
                 for (const primitive of element.model![$primitivesList]) {
                   if (primitive.variantInfo != null &&
-                      primitive.initialMaterialIdx == 0) {
+                      primitive.initialMaterialIdx === 0) {
                     primitiveNode = primitive;
-                    return;
+                    break;
                   }
                 }
 

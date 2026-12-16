@@ -39,6 +39,7 @@ export const $ensureMaterialIsLoaded = Symbol('ensureMaterialIsLoaded');
 export const $gltfIndex = Symbol('gltfIndex');
 export const $setActive = Symbol('setActive');
 export const $variantIndices = Symbol('variantIndices');
+export const $finalMaterials = Symbol('finalMaterials');
 const $isActive = Symbol('isActive');
 const $modelVariants = Symbol('modelVariants');
 const $name = Symbol('name');
@@ -55,10 +56,13 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
   private[$lazyLoadGLTFInfo]?: LazyLoader;
   private[$gltfIndex]: number;
   private[$isActive]: boolean;
-  public[$variantIndices] = new Set<number>();
+  [$variantIndices] = new Set<number>();
   private[$name]?: string;
   readonly[$modelVariants]: Map<string, VariantData>;
   private[$pbrTextures] = new Map<TextureUsage, TextureInfo>();
+  // Maps geometry-dependent finalization flags (derivative tangents, vertex
+  // colors, flat shading) to the backing Three.js material for that state.
+  readonly[$finalMaterials] = new Map<number, MeshPhysicalMaterial>();
 
   get[$backingThreeMaterial](): MeshPhysicalMaterial {
     return (this[$correlatedObjects] as Set<MeshPhysicalMaterial>)
@@ -148,14 +152,16 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
 
   async[$getLoadedMaterial](): Promise<MeshPhysicalMaterial|null> {
     if (this[$lazyLoadGLTFInfo] != null) {
-      const material = await this[$lazyLoadGLTFInfo]!.doLazyLoad();
+      const material =
+          await this[$lazyLoadGLTFInfo]!.doLazyLoad() as MeshPhysicalMaterial;
 
+      this[$finalMaterials].set(0, material);
       this[$initialize]();
       // Releases lazy load info.
       this[$lazyLoadGLTFInfo] = undefined;
       // Redefines the method as a noop method.
       this.ensureLoaded = async () => {};
-      return material as MeshPhysicalMaterial;
+      return material;
     }
     return null;
   }
@@ -268,7 +274,7 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
     for (const material of this[$correlatedObjects] as
          Set<MeshPhysicalMaterial>) {
       if (this[$getAlphaMode]() === 'MASK') {
-        if (material.alphaTest == undefined) {
+        if (material.alphaTest == null) {
           material.alphaTest = 0.5;
         }
       } else {
@@ -312,7 +318,7 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
 
   getDoubleSided(): boolean {
     this[$ensureMaterialIsLoaded]();
-    return this[$backingThreeMaterial].side == DoubleSide;
+    return this[$backingThreeMaterial].side === DoubleSide;
   }
 
   setAlphaMode(alphaMode: AlphaMode): void {
