@@ -19,7 +19,7 @@ import {CorrelatedSceneGraph, GLTFElementToThreeObjectMap} from '../../three-com
 import {GLTF, GLTFElement} from '../../three-components/gltf-instance/gltf-2.0.js';
 
 import {Model as ModelInterface} from './api.js';
-import {$setActive, $variantIndices, Material} from './material.js';
+import {$finalMaterials, $setActive, $variantIndices, Material} from './material.js';
 import {Node, PrimitiveNode} from './nodes/primitive-node.js';
 import {$correlatedObjects} from './three-dom-element.js';
 
@@ -267,11 +267,16 @@ export class Model implements ModelInterface {
         material[$correlatedObjects] as Set<MeshPhysicalMaterial>;
 
     const clonedSet = new Set<MeshPhysicalMaterial>();
-    for (const [i, threeMaterial] of threeMaterialSet.entries()) {
+    const clonedByOriginal =
+        new Map<MeshPhysicalMaterial, MeshPhysicalMaterial>();
+    let i = 0;
+    for (const threeMaterial of threeMaterialSet) {
       const clone = threeMaterial.clone() as MeshPhysicalMaterial;
       clone.name =
           newMaterialName + (threeMaterialSet.size > 1 ? '_inst' + i : '');
       clonedSet.add(clone);
+      clonedByOriginal.set(threeMaterial, clone);
+      i++;
     }
 
     const clonedMaterial = new Material(
@@ -281,6 +286,13 @@ export class Model implements ModelInterface {
         this[$variantData],
         clonedSet,
         newMaterialName);
+
+    for (const [key, threeMaterial] of material[$finalMaterials]) {
+      const clone = clonedByOriginal.get(threeMaterial);
+      if (clone != null) {
+        clonedMaterial[$finalMaterials].set(key, clone);
+      }
+    }
 
     this[$materials].push(clonedMaterial);
 
