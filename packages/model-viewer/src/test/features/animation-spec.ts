@@ -239,44 +239,56 @@ suite('Animation', () => {
     });
 
     suite('when a finished appended animation is appended again', () => {
-      // Wave lasts 1.83s; it is sped up to keep the tests short.
       const name = 'Wave';
-      const speed = 8;
 
-      // Appends the animation and resolves when it has finished.
-      const playToEnd = async (
+      // Appends the animation and advances the mixer in fixed steps until it
+      // finishes, so slow CI frames cannot cross multiple loop boundaries in a
+      // single tick and drop 'loop' events.
+      const playToEnd = (
           options: Parameters<ModelViewerElement['appendAnimation']>[1]) => {
-        const finished = waitForEvent(element, 'finished');
+        let finished = false;
+        const onFinished = () => {
+          finished = true;
+        };
+        element.addEventListener('finished', onFinished, {once: true});
         element.appendAnimation(name, options);
-        await finished;
+
+        const step = 0.1;
+        const maxSteps = 200;
+        for (let i = 0; i < maxSteps && !finished; i++) {
+          element[$scene].updateAnimation(step);
+        }
+        element.removeEventListener('finished', onFinished);
+
+        expect(finished, 'animation did not finish').to.be.true;
       };
 
-      test('plays all repetitions after a reverse run', async () => {
-        await playToEnd({repetitions: 2, timeScale: -speed});
+      test('plays all repetitions after a reverse run', () => {
+        playToEnd({repetitions: 2, timeScale: -1});
 
         let loops = 0;
         const onLoop = () => loops++;
         element.addEventListener('loop', onLoop);
-        await playToEnd({repetitions: 2, timeScale: speed});
+        playToEnd({repetitions: 2, timeScale: 1});
         element.removeEventListener('loop', onLoop);
 
         expect(loops, 'the second repetition was skipped').to.be.equal(1);
       });
 
-      test('uses the new repetitions', async () => {
-        await playToEnd({repetitions: 2, timeScale: speed});
+      test('uses the new repetitions', () => {
+        playToEnd({repetitions: 2, timeScale: 1});
 
         let loops = 0;
         const onLoop = () => loops++;
         element.addEventListener('loop', onLoop);
-        await playToEnd({repetitions: 3, timeScale: speed});
+        playToEnd({repetitions: 3, timeScale: 1});
         element.removeEventListener('loop', onLoop);
 
         expect(loops, 'the previous repetitions were used').to.be.equal(2);
       });
 
-      test('starts at the given time', async () => {
-        await playToEnd({repetitions: 1, timeScale: speed});
+      test('starts at the given time', () => {
+        playToEnd({repetitions: 1, timeScale: 1});
         const duration =
             (element[$scene] as any).animationsByName.get(name).duration;
 
@@ -286,7 +298,7 @@ suite('Animation', () => {
         // A reverse run from the end takes the full duration (1.83s).
         element.appendAnimation(
             name, {repetitions: 1, timeScale: -1, time: duration});
-        await timePasses(300);
+        element[$scene].updateAnimation(0.3);
         element.removeEventListener('finished', onFinished);
 
         expect(finished, 'the reverse run started at 0').to.be.false;
