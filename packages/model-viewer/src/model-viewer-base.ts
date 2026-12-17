@@ -44,6 +44,7 @@ const $loaded = Symbol('loaded');
 const $status = Symbol('status');
 const $onFocus = Symbol('onFocus');
 const $onBlur = Symbol('onBlur');
+const $setStatusText = Symbol('setStatusText');
 const $onSlotChange = Symbol('onSlotChange');
 const $onExtraModelChanged = Symbol('onExtraModelChanged');
 
@@ -652,16 +653,31 @@ export default class ModelViewerElementBase extends ReactiveElement {
     // Only change the aria-label if <model-viewer> is currently focused:
     if (rootNode != null && rootNode.activeElement === this &&
         this[$statusElement].textContent !== status) {
-      this[$statusElement].textContent = status;
+      this[$setStatusText](status);
+    }
+  }
+
+  [$setStatusText](text: string) {
+    this[$statusElement].textContent = text;
+    // Only expose the "Live announcements" region while it has something in
+    // it, so screen readers don't list an empty landmark for every
+    // <model-viewer> on the page.
+    const region = this[$statusElement].parentElement!;
+    if (text) {
+      region.setAttribute('role', 'region');
+      region.setAttribute('aria-label', 'Live announcements');
+    } else {
+      region.removeAttribute('role');
+      region.removeAttribute('aria-label');
     }
   }
 
   [$onFocus] = () => {
-    this[$statusElement].textContent = this[$status];
+    this[$setStatusText](this[$status]);
   };
 
   [$onBlur] = () => {
-    this[$statusElement].textContent = '';
+    this[$setStatusText]('');
   };
 
   [$onResize](e: {width: number, height: number}) {
