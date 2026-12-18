@@ -158,39 +158,49 @@ export class TextureInfo implements TextureInfoInterface {
             material.emissiveMap = threeTexture;
             break;
           case TextureUsage.Clearcoat:
+            colorSpace = LinearSRGBColorSpace;
             material.clearcoatMap = threeTexture;
             break;
           case TextureUsage.ClearcoatRoughness:
+            colorSpace = LinearSRGBColorSpace;
             material.clearcoatRoughnessMap = threeTexture;
             break;
           case TextureUsage.ClearcoatNormal:
+            colorSpace = LinearSRGBColorSpace;
             material.clearcoatNormalMap = threeTexture;
             break;
           case TextureUsage.SheenColor:
             material.sheenColorMap = threeTexture;
             break;
           case TextureUsage.SheenRoughness:
+            colorSpace = LinearSRGBColorSpace;
             material.sheenRoughnessMap = threeTexture;
             break;
           case TextureUsage.Transmission:
+            colorSpace = LinearSRGBColorSpace;
             material.transmissionMap = threeTexture;
             break;
           case TextureUsage.Thickness:
+            colorSpace = LinearSRGBColorSpace;
             material.thicknessMap = threeTexture;
             break;
           case TextureUsage.Specular:
+            colorSpace = LinearSRGBColorSpace;
             material.specularIntensityMap = threeTexture;
             break;
           case TextureUsage.SpecularColor:
             material.specularColorMap = threeTexture;
             break;
           case TextureUsage.Iridescence:
+            colorSpace = LinearSRGBColorSpace;
             material.iridescenceMap = threeTexture;
             break;
           case TextureUsage.IridescenceThickness:
+            colorSpace = LinearSRGBColorSpace;
             material.iridescenceThicknessMap = threeTexture;
             break;
           case TextureUsage.Anisotropy:
+            colorSpace = LinearSRGBColorSpace;
             (material as any).anisotropyMap = threeTexture;
             break;
           default:
