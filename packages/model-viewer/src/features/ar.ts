@@ -14,7 +14,7 @@
  */
 
 import {property} from 'lit/decorators.js';
-import {Object3D, Texture, WebGLRenderer} from 'three';
+import {ColorManagement, LinearTransfer, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, NoColorSpace, Object3D, Texture, WebGLRenderer} from 'three';
 import {USDZExporter} from 'three/examples/jsm/exporters/USDZExporter.js';
 import {decompress} from 'three/examples/jsm/utils/WebGLTextureUtils.js';
 
@@ -83,6 +83,49 @@ const $onARTracking = Symbol('onARTracking');
 const $onARTap = Symbol('onARTap');
 const $selectARMode = Symbol('selectARMode');
 const $triggerLoad = Symbol('triggerLoad');
+
+const USDZ_TEXTURE_SLOTS = [
+  'map',
+  'emissiveMap',
+  'normalMap',
+  'aoMap',
+  'roughnessMap',
+  'metalnessMap',
+  'alphaMap',
+  'clearcoatMap',
+  'clearcoatRoughnessMap',
+] as const;
+
+/**
+ * three's USDZExporter writes `sourceColorSpace = "raw"` only for
+ * `NoColorSpace`, tagging `LinearSRGBColorSpace` (which KTX2Loader assigns to
+ * linear data textures with BT.709 primaries) as `"sRGB"`. Temporarily
+ * normalize linear-transfer textures to `NoColorSpace` for export and return
+ * the original values to restore afterward.
+ */
+function normalizeLinearTextureColorSpaces(root: Object3D):
+    Map<Texture, string> {
+  const saved = new Map<Texture, string>();
+  root.traverse((object) => {
+    const material = (object as Mesh).material;
+    if (material == null ||
+        !(material as MeshStandardMaterial).isMeshStandardMaterial) {
+      return;
+    }
+    const standardMaterial = material as MeshPhysicalMaterial;
+    for (const slot of USDZ_TEXTURE_SLOTS) {
+      const texture = standardMaterial[slot];
+      if (texture != null && !saved.has(texture) &&
+          texture.colorSpace !== NoColorSpace &&
+          ColorManagement.spaces[texture.colorSpace]?.transfer ===
+              LinearTransfer) {
+        saved.set(texture, texture.colorSpace);
+        texture.colorSpace = NoColorSpace;
+      }
+    }
+  });
+  return saved;
+}
 
 export declare interface ARInterface {
   ar: boolean;
@@ -501,9 +544,11 @@ configuration or device capabilities');
           {includeAnchoringProperties: false} :
           {};
 
-      const maxTextureSize = isNaN(this.arUsdzMaxTextureSize as any) ?
+      const parsedMaxTextureSize = parseInt(this.arUsdzMaxTextureSize, 10);
+      const maxTextureSize = isNaN(Number(this.arUsdzMaxTextureSize)) ||
+              isNaN(parsedMaxTextureSize) ?
           Infinity :
-          Math.max(parseInt(this.arUsdzMaxTextureSize), 16);
+          Math.max(parsedMaxTextureSize, 16);
 
       const exporter = new USDZExporter();
       // Compressed (e.g. KTX2) textures must be decompressed before they can be
@@ -513,9 +558,40 @@ configuration or device capabilities');
       exporter.textureUtils = {
         decompress: (texture: Texture) => {
           if (decompressRenderer == null) {
-            decompressRenderer = new WebGLRenderer({antialias: false});
+            // WebGLTextureUtils outputs straight (unpremultiplied) RGBA; using
+            // premultipliedAlpha: false prevents drawImage() from dividing RGB
+            // by alpha and blowing out semi-transparent textures.
+            decompressRenderer = new WebGLRenderer({
+              antialias: false,
+              alpha: true,
+              premultipliedAlpha: false,
+            });
           }
-          return decompress(texture, maxTextureSize, decompressRenderer);
+          const decompressed =
+              decompress(texture, maxTextureSize, decompressRenderer);
+          // three's WebGLTextureUtils clamps width and height independently
+          // instead of scaling proportionally; resize non-square textures to
+          // preserve their aspect ratio like USDZExporter's imageToCanvas().
+          const sourceImage =
+              texture.image as {width?: number, height?: number}|undefined;
+          const srcWidth = sourceImage?.width ?? 0;
+          const srcHeight = sourceImage?.height ?? 0;
+          if (srcWidth > 0 && srcHeight > 0 &&
+              Math.max(srcWidth, srcHeight) > maxTextureSize) {
+            const scale = maxTextureSize / Math.max(srcWidth, srcHeight);
+            const targetWidth = Math.max(1, Math.floor(srcWidth * scale));
+            const targetHeight = Math.max(1, Math.floor(srcHeight * scale));
+            const image = decompressed.image as HTMLCanvasElement;
+            if (image.width !== targetWidth || image.height !== targetHeight) {
+              const resized = document.createElement('canvas');
+              resized.width = targetWidth;
+              resized.height = targetHeight;
+              resized.getContext('2d')!.drawImage(
+                  image, 0, 0, targetWidth, targetHeight);
+              decompressed.image = resized;
+            }
+          }
+          return decompressed;
         }
       };
 
@@ -528,6 +604,8 @@ configuration or device capabilities');
       }
       exportGroup.updateWorldMatrix(false, true);
 
+      const savedColorSpaces = normalizeLinearTextureColorSpaces(exportGroup);
+
       let arraybuffer: ArrayBuffer;
       try {
         arraybuffer = await exporter.parseAsync(exportGroup, {
@@ -535,6 +613,9 @@ configuration or device capabilities');
           maxTextureSize,
         });
       } finally {
+        for (const [texture, colorSpace] of savedColorSpaces) {
+          texture.colorSpace = colorSpace;
+        }
         for (const m of models) {
           exportGroup.remove(m);
           target.add(m);

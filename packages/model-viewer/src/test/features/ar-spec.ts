@@ -16,6 +16,7 @@
 import '../renderer-gate.js';
 
 import {expect} from 'chai';
+import {Mesh, MeshStandardMaterial, Texture} from 'three';
 import {strFromU8, unzipSync} from 'three/examples/jsm/libs/fflate.module.js';
 
 import {IS_ANDROID, IS_IOS} from '../../constants.js';
@@ -309,43 +310,168 @@ suite('AR', () => {
   });
 
   suite('prepareUSDZ compressed textures', () => {
+    const exportUsdzFiles = async () => {
+      const url = await (element as any).prepareUSDZ();
+      try {
+        const response = await fetch(url);
+        return unzipSync(new Uint8Array(await response.arrayBuffer()));
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+
+    const readPngPixels = async (bytes: Uint8Array) => {
+      const bitmap = await createImageBitmap(new Blob([bytes]));
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const context = canvas.getContext('2d')!;
+        context.drawImage(bitmap, 0, 0);
+        const {data} = context.getImageData(0, 0, bitmap.width, bitmap.height);
+        return {width: bitmap.width, height: bitmap.height, data};
+      } finally {
+        bitmap.close();
+      }
+    };
+
     test(
-        'exports KTX2 textures as PNGs capped at max texture size',
+        'exports KTX2 textures as PNGs capped at max texture size with correct color spaces',
         async () => {
           element.src = assetPath('models/BarramundiFish.mixed.glb');
           element.arUsdzMaxTextureSize = '256';
           await waitForEvent(element, 'load');
 
-          const url = await (element as any).prepareUSDZ();
-          let files: Record<string, Uint8Array>;
-          try {
-            const response = await fetch(url);
-            files = unzipSync(new Uint8Array(await response.arrayBuffer()));
-          } finally {
-            URL.revokeObjectURL(url);
+          const originalColorSpaces = new Map<Texture, string>();
+          element[$scene].models[0].traverse((object) => {
+            const material = (object as Mesh).material as
+                MeshStandardMaterial | undefined;
+            if (material?.isMeshStandardMaterial) {
+              for (const texture
+                       of [material.map, material.normalMap,
+                           material.roughnessMap, material.metalnessMap,
+                           material.aoMap]) {
+                if (texture != null) {
+                  originalColorSpaces.set(texture, texture.colorSpace);
+                }
+              }
+            }
+          });
+
+          const files = await exportUsdzFiles();
+
+          // Original texture colorSpace values must be restored after export.
+          for (const [texture, colorSpace] of originalColorSpaces) {
+            expect(texture.colorSpace).to.equal(colorSpace);
           }
+
+          const usda = strFromU8(files['model.usda']);
+          const colorSpaces = new Map<string, string>();
+          const shaderPattern =
+              /def Shader "Texture_\d+_(\w+)"[\s\S]*?token inputs:sourceColorSpace = "([^"]+)"/g;
+          let match: RegExpExecArray|null;
+          while ((match = shaderPattern.exec(usda)) !== null) {
+            colorSpaces.set(match[1], match[2]);
+          }
+          expect(colorSpaces.get('diffuse')).to.equal('sRGB');
+          expect(colorSpaces.get('normal')).to.equal('raw');
+          expect(colorSpaces.get('roughness')).to.equal('raw');
+          expect(colorSpaces.get('occlusion')).to.equal('raw');
 
           const textures =
               Object.keys(files).filter(name => name.endsWith('.png'));
           expect(textures).not.to.be.empty;
 
           for (const name of textures) {
-            const bitmap = await createImageBitmap(new Blob([files[name]]));
+            const {width, height, data} = await readPngPixels(files[name]);
             // Source textures are 2048x2048.
-            expect(bitmap.width).to.equal(256);
-            expect(bitmap.height).to.equal(256);
+            expect(width).to.equal(256);
+            expect(height).to.equal(256);
 
             // The decompressed texture must contain actual image data.
-            const canvas = document.createElement('canvas');
-            canvas.width = bitmap.width;
-            canvas.height = bitmap.height;
-            const context = canvas.getContext('2d')!;
-            context.drawImage(bitmap, 0, 0);
-            const {data} =
-                context.getImageData(0, 0, bitmap.width, bitmap.height);
             expect(data.some((value, i) => i % 4 !== 3 && value > 0))
                 .to.be.true;
           }
+        });
+
+    test(
+        'preserves aspect ratio and alpha for non-square semi-transparent KTX2 textures',
+        async () => {
+          element.src = assetPath('models/cube.gltf');
+          element.arUsdzMaxTextureSize = '256';
+          await waitForEvent(element, 'load');
+
+          // 2048x1024 texture with alpha channel.
+          const nonSquareTexture = await element.createTexture(
+              assetPath(
+                  'models/glTF-Sample-Assets/Models/StainedGlassLamp/glTF-KTX-BasisU/StainedGlassLamp_glass_basecolor-alpha.ktx2'),
+              'image/ktx2');
+          element.model!.materials[0]
+              .pbrMetallicRoughness.baseColorTexture.setTexture(
+                  nonSquareTexture);
+
+          const nonSquareFiles = await exportUsdzFiles();
+          const nonSquarePngs =
+              Object.keys(nonSquareFiles).filter(name => name.endsWith('.png'));
+          expect(nonSquarePngs).to.have.lengthOf(1);
+
+          const nonSquareImage =
+              await readPngPixels(nonSquareFiles[nonSquarePngs[0]]);
+          expect(nonSquareImage.width).to.equal(256);
+          expect(nonSquareImage.height).to.equal(128);
+          expect(nonSquareImage.data.some((v, i) => i % 4 === 3 && v === 0))
+              .to.be.true;
+          expect(nonSquareImage.data.some(
+                     (v, i) => i % 4 === 3 && v > 0 && v < 255))
+              .to.be.true;
+
+          // Semi-transparent texture compared against its PNG reference to
+          // ensure RGB channels are not blown out by premultiplied alpha.
+          const semiTransparentTexture = await element.createTexture(
+              assetPath(
+                  'models/glTF-Sample-Assets/Models/StainedGlassLamp/glTF-KTX-BasisU/StainedGlassLamp_grill_basecolor-alpha.ktx2'),
+              'image/ktx2');
+          element.model!.materials[0]
+              .pbrMetallicRoughness.baseColorTexture.setTexture(
+                  semiTransparentTexture);
+
+          const grillFiles = await exportUsdzFiles();
+          const grillPngs =
+              Object.keys(grillFiles).filter(name => name.endsWith('.png'));
+          expect(grillPngs).to.have.lengthOf(1);
+          const grillImage = await readPngPixels(grillFiles[grillPngs[0]]);
+          expect(grillImage.width).to.equal(256);
+          expect(grillImage.height).to.equal(256);
+
+          const refResponse = await fetch(assetPath(
+              'models/glTF-Sample-Assets/Models/StainedGlassLamp/glTF/StainedGlassLamp_grill_basecolor-alpha.png'));
+          const refBitmap = await createImageBitmap(await refResponse.blob());
+          let refData: Uint8ClampedArray;
+          try {
+            const refCanvas = document.createElement('canvas');
+            refCanvas.width = 256;
+            refCanvas.height = 256;
+            const refContext = refCanvas.getContext('2d')!;
+            refContext.drawImage(refBitmap, 0, 0, 256, 256);
+            refData = refContext.getImageData(0, 0, 256, 256).data;
+          } finally {
+            refBitmap.close();
+          }
+
+          let semiCount = 0;
+          let rgbErrorSum = 0;
+          for (let i = 0; i < refData.length; i += 4) {
+            const refAlpha = refData[i + 3];
+            if (refAlpha > 20 && refAlpha < 235) {
+              semiCount++;
+              rgbErrorSum += Math.abs(grillImage.data[i] - refData[i]) +
+                  Math.abs(grillImage.data[i + 1] - refData[i + 1]) +
+                  Math.abs(grillImage.data[i + 2] - refData[i + 2]);
+            }
+          }
+          expect(semiCount).to.be.greaterThan(1000);
+          const meanChannelError = rgbErrorSum / (semiCount * 3);
+          expect(meanChannelError).to.be.lessThan(10);
         });
   });
 
