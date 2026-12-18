@@ -255,13 +255,22 @@ export class ModelScene extends Scene {
       if (urlsToLoad.length > 0) {
         gltfs =
             await new Promise<ModelViewerGLTFInstance[]>((resolve, reject) => {
-              this.cancelPendingSourceChange = () => reject();
+              let cancelled = false;
+              this.cancelPendingSourceChange = () => {
+                cancelled = true;
+                reject();
+              };
 
               (async () => {
                 try {
                   const results = await Promise.all(urlsToLoad.map(
                       curUrl => this.element[$renderer].loader.load(
                           curUrl, this.element, progressCallback)));
+                  if (cancelled) {
+                    // Nothing will hold these, so release them to the cache.
+                    results.forEach(gltf => gltf.dispose());
+                    return;
+                  }
                   resolve(results as ModelViewerGLTFInstance[]);
                 } catch (error) {
                   reject(error);
