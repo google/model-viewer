@@ -1,0 +1,15 @@
+commit 512383f81d9274c67bbf50aa3c9d488c2fc865ad
+Author: HEOJUNFO <100739943+HEOJUNFO@users.noreply.github.com>
+Date:   Sat Dec 19 06:39:05 2026 +0900
+
+    fix: apply the default material when a variant has no mapping (#5231)
+    
+    Switching to a variant left a primitive that has no mapping for it on
+    the material of the previously selected variant, so the same
+    variant-name rendered differently depending on which variant was
+    selected before it.
+    
+    KHR_materials_variants says a primitive falls back on its default
+    material when no mapping contains the active variant, so switch such a
+    primitive back to its initial material. An unknown variant name still
+    leaves the materials unchanged.
