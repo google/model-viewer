@@ -45,6 +45,8 @@ const templateResult = html`
 
 canvas {
   position: absolute;
+  top: 0;
+  left: 0;
   display: none;
   pointer-events: none;
   /* NOTE(cdata): Chrome 76 and below apparently have a bug
