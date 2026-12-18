@@ -168,6 +168,45 @@ suite('scene-graph/model/mesh-primitives', () => {
     });
   });
 
+  suite('Primitive without a mapping for a variant', () => {
+    let model: Model;
+    let url: string;
+
+    setup(async () => {
+      // The 'Box' primitive of cubes.gltf uses the 'purple' material and maps
+      // it to 'Purple Yellow' as well. Without that mapping, only
+      // 'Yellow Yellow' and 'Yellow Red' are mapped, both to 'yellow'.
+      const gltf = await (await fetch(CUBES_GLTF_PATH)).json();
+      gltf.meshes[0]
+          .primitives[0]
+          .extensions['KHR_materials_variants']
+          .mappings.shift();
+      url = URL.createObjectURL(new Blob([JSON.stringify(gltf)]));
+
+      const threeGLTF = await loadThreeGLTF(url);
+      model = new Model(CorrelatedSceneGraph.from(threeGLTF));
+    });
+
+    teardown(() => {
+      URL.revokeObjectURL(url);
+    });
+
+    test('Switching to the variant applies the initial material', async () => {
+      const primitive = model[$primitivesList].find(prim => {
+        return prim.mesh.name === 'Box';
+      })!;
+      expect(primitive.variantInfo.size).to.equal(2);
+      expect(primitive.getActiveMaterial().name).to.equal('purple');
+
+      await primitive.enableVariant('Yellow Red');
+      expect(primitive.getActiveMaterial().name).to.equal('yellow');
+
+      const material = await primitive.enableVariant('Purple Yellow');
+      expect(primitive.getActiveMaterial().name).to.equal('purple');
+      expect(material!.name).to.equal('purple');
+    });
+  });
+
   suite('Mesh with multiple primitives each with variants', () => {
     let model: Model;
     setup(async () => {
