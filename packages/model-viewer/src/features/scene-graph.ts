@@ -124,7 +124,10 @@ export const SceneGraphMixin = <T extends Constructor<ModelViewerElementBase>>(
     static Image: Constructor<Image>;
 
     private[$getOnUpdateMethod]() {
-      return () => {
+      return (shadowChanged = false) => {
+        if (shadowChanged) {
+          this[$scene].queueShadowRender();
+        }
         this[$needsRender]();
       };
     }
@@ -191,6 +194,7 @@ export const SceneGraphMixin = <T extends Constructor<ModelViewerElementBase>>(
 
         if (model != null) {
           await model[$switchVariant](variantName!);
+          this[$scene].queueShadowRender();
           this[$needsRender]();
           this.dispatchEvent(new CustomEvent('variant-applied'));
         }

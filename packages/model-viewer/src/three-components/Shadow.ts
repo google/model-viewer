@@ -285,7 +285,8 @@ export class Shadow extends Object3D {
   render(renderer: WebGLRenderer, scene: Scene) {
     // this.cameraHelper.visible = false;
 
-    // force the depthMaterial to everything
+    const previousOverride = scene.overrideMaterial;
+    const floorVisible = this.floor.visible;
     scene.overrideMaterial = this.depthMaterial;
 
     this.floor.visible = false;
@@ -310,20 +311,41 @@ export class Shadow extends Object3D {
     const initialAutoClear = renderer.autoClear;
     renderer.autoClear = false;
 
-    renderer.render(scene, this.camera);
-
-    renderer.autoClear = initialAutoClear;
-
-    // and reset the override material
-    scene.overrideMaterial = null;
-    this.floor.visible = true;
-
-    this.blurShadow(renderer);
-
-    // reset and render the normal scene
-    renderer.xr.enabled = xrEnabled;
-    renderer.setRenderTarget(oldRenderTarget);
-    renderer.setClearAlpha(initialClearAlpha);
+    // The depth override ignores opacity. Hide materials, not entire meshes,
+    // so opaque groups and children can still cast shadows.
+    const hidden: Material[] = [];
+    const hideTransparent = (material: Material) => {
+      if (material.visible && material.transparent && material.opacity === 0) {
+        hidden.push(material);
+        material.visible = false;
+      }
+    };
+    try {
+      scene.traverseVisible(object => {
+        if (!(object as Mesh).isMesh) {
+          return;
+        }
+        const {material} = object as Mesh;
+        if (Array.isArray(material)) {
+          material.forEach(hideTransparent);
+        } else {
+          hideTransparent(material);
+        }
+      });
+      renderer.render(scene, this.camera);
+      renderer.autoClear = initialAutoClear;
+      this.blurShadow(renderer);
+    } finally {
+      for (const material of hidden) {
+        material.visible = true;
+      }
+      scene.overrideMaterial = previousOverride;
+      this.floor.visible = floorVisible;
+      renderer.autoClear = initialAutoClear;
+      renderer.xr.enabled = xrEnabled;
+      renderer.setRenderTarget(oldRenderTarget);
+      renderer.setClearAlpha(initialClearAlpha);
+    }
     // this.cameraHelper.visible = true;
   }
 

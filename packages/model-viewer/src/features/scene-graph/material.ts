@@ -323,15 +323,15 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
 
   setAlphaMode(alphaMode: AlphaMode): void {
     this[$ensureMaterialIsLoaded]();
-    const enableTransparency =
-        (material: MeshPhysicalMaterial, enabled: boolean): void => {
-          material.transparent = enabled;
-          material.depthWrite = !enabled;
-        };
-
+    let shadowChanged = false;
+    const transparent = alphaMode === 'BLEND';
     for (const material of this[$correlatedObjects] as
          Set<MeshPhysicalMaterial>) {
-      enableTransparency(material, alphaMode === 'BLEND');
+      if (material.opacity === 0 && material.transparent !== transparent) {
+        shadowChanged = true;
+      }
+      material.transparent = transparent;
+      material.depthWrite = !transparent;
       if (alphaMode === 'MASK') {
         material.alphaTest = 0.5;
       } else {
@@ -339,7 +339,7 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
       }
       material.needsUpdate = true;
     }
-    this[$onUpdate]();
+    this[$onUpdate](shadowChanged);
   }
 
   getAlphaMode(): AlphaMode {
