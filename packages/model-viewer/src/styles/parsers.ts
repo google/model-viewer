@@ -225,7 +225,7 @@ const parseNumber = (() => {
   // @see https://www.w3.org/TR/css-syntax/#number-token-diagram
   const VALUE_RE = /[+-]?(\d+[.]\d+|\d+|[.]\d+)([eE][+-]?\d+)?/;
   const UNIT_RE = /^[a-z%]+/i;
-  const ALLOWED_UNITS = /^(m|mm|cm|rad|deg|[%])$/;
+  const ALLOWED_UNITS = /^(m|mm|cm|rad|deg|[%])$/i;
 
   return (inputString: string): ParseResult<NumberNode> => {
     const valueMatch = inputString.match(VALUE_RE);
@@ -237,8 +237,13 @@ const parseNumber = (() => {
     const remainingInput =
         unitMatch == null ? inputString : inputString.slice(unit!.length);
 
-    if (unit != null && !ALLOWED_UNITS.test(unit)) {
-      unit = null;
+    if (unit != null) {
+      // CSS units are case-insensitive; keep them in their canonical form
+      unit = unit.toLowerCase();
+
+      if (!ALLOWED_UNITS.test(unit)) {
+        unit = null;
+      }
     }
 
     return {
