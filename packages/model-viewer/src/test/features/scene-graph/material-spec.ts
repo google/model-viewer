@@ -16,10 +16,10 @@
 import '../../renderer-gate.js';
 
 import {expect} from 'chai';
-import {Material, MeshStandardMaterial, Texture as ThreeTexture} from 'three';
+import {Material, MeshPhysicalMaterial, MeshStandardMaterial, Texture as ThreeTexture} from 'three';
 
 import {$threeTexture} from '../../../features/scene-graph/image.js';
-import {$lazyLoadGLTFInfo} from '../../../features/scene-graph/material.js';
+import {$lazyLoadGLTFInfo, Material as SceneGraphMaterial} from '../../../features/scene-graph/material.js';
 import {Model} from '../../../features/scene-graph/model.js';
 import {Texture} from '../../../features/scene-graph/texture.js';
 import {$correlatedObjects} from '../../../features/scene-graph/three-dom-element.js';
@@ -35,6 +35,30 @@ const ALPHA_BLEND_MODE_TEST = assetPath(
 const REPLACEMENT_TEXTURE_PATH = assetPath(
     'models/glTF-Sample-Assets/Models/BoxTextured/glTF/CesiumLogoFlat.png');
 suite('scene-graph/material', () => {
+  suite('Sheen color', () => {
+    test('updates the color of a physical material', () => {
+      const physical = new MeshPhysicalMaterial();
+      const material = new SceneGraphMaterial(
+          () => {}, 0, true, new Map(), new Set([physical]), 'fabric');
+      material.setSheenColorFactor('#ff0000');
+      expect(material.sheenColorFactor).to.deep.equal([1, 0, 0]);
+      expect(physical.sheen).to.equal(1);
+    });
+
+    test('does not partially update a mixed set of materials', () => {
+      const physical = new MeshPhysicalMaterial();
+      const material = new SceneGraphMaterial(
+          () => {}, 0, true, new Map(), new Set([physical]), 'fabric');
+      (material[$correlatedObjects] as Set<Material>)
+          .add(new MeshStandardMaterial());
+      const original = physical.sheenColor.clone();
+      expect(() => material.setSheenColorFactor('#ff0000'))
+          .to.throw(/KHR_materials_sheen/);
+      expect(physical.sheenColor.equals(original)).to.be.true;
+      expect(physical.sheen).to.equal(0);
+    });
+  });
+
   suite('Test Texture Slots', () => {
     let element: ModelViewerElement;
     let texture: Texture|null;
@@ -188,6 +212,14 @@ suite('scene-graph/material', () => {
     test('test double sided expect default is false', async () => {
       await loadModel(HELMET_GLB_PATH);
       expect(element.model!.materials[0].getDoubleSided()).to.be.equal(false);
+    });
+
+    test('explains why a standard material cannot use sheen color', async () => {
+      await loadModel(HELMET_GLB_PATH);
+      const material = element.model!.materials[0];
+      expect(() => material.setSheenColorFactor('#ffffff'))
+          .to.throw(/KHR_materials_sheen/);
+      expect(() => material.sheenColorFactor).to.throw(/KHR_materials_sheen/);
     });
 
     test('test double sided expect default is true', async () => {
