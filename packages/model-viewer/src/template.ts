@@ -92,6 +92,11 @@ canvas {
   pointer-events: initial;
 }
 
+.annotation-wrapper {
+  top: 0;
+  left: 0;
+}
+
 .annotation-wrapper ::slotted(*) {
   opacity: var(--max-hotspot-opacity, 1);
   transition: opacity 0.3s;

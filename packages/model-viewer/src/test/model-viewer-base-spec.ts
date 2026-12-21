@@ -238,17 +238,17 @@ suite('ModelViewerElementBase', () => {
         async () => {
           const rtlWrapper = document.createElement('div');
           rtlWrapper.setAttribute('dir', 'rtl');
-          rtlWrapper.style.width = '500px';
+          rtlWrapper.style.width = '300px';
           document.body.insertBefore(rtlWrapper, document.body.firstChild);
 
           const first = new ModelViewerElement();
-          first.style.width = '150px';
-          first.style.height = '150px';
+          first.style.width = '100px';
+          first.style.height = '100px';
           first.src = assetPath('models/cube.gltf');
 
           const second = new ModelViewerElement();
-          second.style.width = '400px';
-          second.style.height = '150px';
+          second.style.width = '250px';
+          second.style.height = '100px';
           second.src = assetPath('models/cube.gltf');
 
           rtlWrapper.appendChild(first);
@@ -260,7 +260,7 @@ suite('ModelViewerElementBase', () => {
               waitForEvent(second, 'load'),
             ]);
             await until(() => {
-              return parseFloat(first[$scene].canvas.style.width) >= 400;
+              return parseFloat(first[$scene].canvas.style.width) >= 250;
             });
             await timePasses();
 
@@ -268,6 +268,7 @@ suite('ModelViewerElementBase', () => {
             const containerRect = container.getBoundingClientRect();
             const canvasRect = first[$scene].canvas.getBoundingClientRect();
 
+            expect(canvasRect.width).to.be.at.least(250);
             expect(Math.round(canvasRect.left))
                 .to.be.equal(Math.round(containerRect.left));
             expect(Math.round(canvasRect.top))

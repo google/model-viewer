@@ -163,6 +163,7 @@ export class ModelScene extends Scene {
     style.pointerEvents = 'none';
     style.position = 'absolute';
     style.top = '0';
+    style.left = '0';
     this.element.shadowRoot!.querySelector('.default')!.appendChild(domElement);
 
     this.schemaElement.setAttribute('type', 'application/ld+json');

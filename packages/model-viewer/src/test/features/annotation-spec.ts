@@ -320,5 +320,52 @@ suite('Annotation', () => {
 
       expect(wrapper.classList.contains('hide')).to.be.true;
     });
+
+    test(
+        'positions hotspots identically under dir=rtl and dir=ltr',
+        async () => {
+          const hotspot = document.createElement('div');
+          hotspot.setAttribute('slot', 'hotspot-rtl');
+          hotspot.setAttribute('data-position', '0m 0m 0.5m');
+          hotspot.setAttribute('data-normal', '0m 0m 1m');
+          hotspot.style.width = '20px';
+          hotspot.style.height = '20px';
+          element.appendChild(hotspot);
+
+          try {
+            await rafPasses();
+
+            const container = element.shadowRoot!.querySelector('.container')!;
+            const ltrContainerRect = container.getBoundingClientRect();
+            const ltrHotspotRect = hotspot.getBoundingClientRect();
+            const ltrCenterX = ltrHotspotRect.left + ltrHotspotRect.width / 2 -
+                ltrContainerRect.left;
+            const ltrCenterY = ltrHotspotRect.top + ltrHotspotRect.height / 2 -
+                ltrContainerRect.top;
+
+            element.setAttribute('dir', 'rtl');
+            element[$needsRender]();
+            await rafPasses();
+
+            const rtlContainerRect = container.getBoundingClientRect();
+            const rtlHotspotRect = hotspot.getBoundingClientRect();
+            const rtlOverlayRect =
+                scene.annotationRenderer.domElement.getBoundingClientRect();
+            const rtlCenterX = rtlHotspotRect.left + rtlHotspotRect.width / 2 -
+                rtlContainerRect.left;
+            const rtlCenterY = rtlHotspotRect.top + rtlHotspotRect.height / 2 -
+                rtlContainerRect.top;
+
+            expect(Math.round(rtlOverlayRect.left))
+                .to.be.equal(Math.round(rtlContainerRect.left));
+            expect(Math.round(rtlOverlayRect.top))
+                .to.be.equal(Math.round(rtlContainerRect.top));
+            expect(rtlCenterX).to.be.closeTo(ltrCenterX, 1);
+            expect(rtlCenterY).to.be.closeTo(ltrCenterY, 1);
+          } finally {
+            element.removeAttribute('dir');
+            hotspot.remove();
+          }
+        });
   });
 });
