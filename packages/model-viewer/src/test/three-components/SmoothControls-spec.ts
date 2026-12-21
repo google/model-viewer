@@ -286,6 +286,161 @@ suite('SmoothControls', () => {
 
           expect(controls.getFieldOfView()).to.be.lessThan(fov);
         });
+
+        test(
+            'reverses wheel zoom direction when zoomSensitivity is negative',
+            () => {
+              controls.setFieldOfView(20);
+              settleControls(controls);
+              controls.zoomSensitivity = -1;
+              const fov = controls.getFieldOfView();
+
+              dispatchSyntheticEvent(element, 'wheel', {deltaY: -1});
+
+              settleControls(controls);
+
+              expect(controls.getFieldOfView()).to.be.greaterThan(fov);
+            });
+
+        test(
+            'preserves pinch-zoom direction when zoomSensitivity is negative',
+            () => {
+              controls.setFieldOfView(20);
+              settleControls(controls);
+              controls.zoomSensitivity = -1;
+              const fov = controls.getFieldOfView();
+
+              element.dispatchEvent(new PointerEvent('pointerdown', {
+                pointerId: 1,
+                pointerType: 'touch',
+                clientX: 0,
+                clientY: 40
+              }));
+              element.dispatchEvent(new PointerEvent('pointerdown', {
+                pointerId: 2,
+                pointerType: 'touch',
+                clientX: 0,
+                clientY: 60
+              }));
+              element.dispatchEvent(new PointerEvent('pointermove', {
+                pointerId: 1,
+                pointerType: 'touch',
+                clientX: 0,
+                clientY: 10
+              }));
+              element.dispatchEvent(new PointerEvent('pointermove', {
+                pointerId: 2,
+                pointerType: 'touch',
+                clientX: 0,
+                clientY: 90
+              }));
+              element.dispatchEvent(new PointerEvent('pointerup', {
+                pointerId: 2,
+                pointerType: 'touch',
+                clientX: 0,
+                clientY: 90
+              }));
+              element.dispatchEvent(new PointerEvent('pointerup', {
+                pointerId: 1,
+                pointerType: 'touch',
+                clientX: 0,
+                clientY: 10
+              }));
+
+              settleControls(controls);
+
+              expect(controls.getFieldOfView()).to.be.lessThan(fov);
+            });
+
+        test(
+            'preserves pinch-in direction when zoomSensitivity is negative',
+            () => {
+              controls.setFieldOfView(20);
+              settleControls(controls);
+              controls.zoomSensitivity = -1;
+              const fov = controls.getFieldOfView();
+
+              element.dispatchEvent(new PointerEvent('pointerdown', {
+                pointerId: 1,
+                pointerType: 'touch',
+                clientX: 0,
+                clientY: 10
+              }));
+              element.dispatchEvent(new PointerEvent('pointerdown', {
+                pointerId: 2,
+                pointerType: 'touch',
+                clientX: 0,
+                clientY: 90
+              }));
+              element.dispatchEvent(new PointerEvent('pointermove', {
+                pointerId: 1,
+                pointerType: 'touch',
+                clientX: 0,
+                clientY: 40
+              }));
+              element.dispatchEvent(new PointerEvent('pointermove', {
+                pointerId: 2,
+                pointerType: 'touch',
+                clientX: 0,
+                clientY: 60
+              }));
+              element.dispatchEvent(new PointerEvent('pointerup', {
+                pointerId: 2,
+                pointerType: 'touch',
+                clientX: 0,
+                clientY: 60
+              }));
+              element.dispatchEvent(new PointerEvent('pointerup', {
+                pointerId: 1,
+                pointerType: 'touch',
+                clientX: 0,
+                clientY: 40
+              }));
+
+              settleControls(controls);
+
+              expect(controls.getFieldOfView()).to.be.greaterThan(fov);
+            });
+
+        test(
+            'preserves trackpad pinch-zoom direction when zoomSensitivity is negative',
+            () => {
+              controls.setFieldOfView(20);
+              settleControls(controls);
+              controls.zoomSensitivity = -1;
+              const initialFov = controls.getFieldOfView();
+
+              element.dispatchEvent(
+                  new WheelEvent('wheel', {deltaY: -10, ctrlKey: true}));
+              settleControls(controls);
+              const zoomedInFov = controls.getFieldOfView();
+              expect(zoomedInFov).to.be.lessThan(initialFov);
+
+              element.dispatchEvent(
+                  new WheelEvent('wheel', {deltaY: 20, ctrlKey: true}));
+              settleControls(controls);
+              expect(controls.getFieldOfView()).to.be.greaterThan(zoomedInFov);
+            });
+
+        test(
+            'reverses keyboard zoom direction when zoomSensitivity is negative',
+            () => {
+              element.focus();
+              controls.setFieldOfView(20);
+              settleControls(controls);
+              controls.zoomSensitivity = -1;
+              const initialFov = controls.getFieldOfView();
+
+              dispatchSyntheticEvent(element, 'keydown', {key: 'PageUp'});
+              settleControls(controls);
+              const afterPageUpFov = controls.getFieldOfView();
+              expect(afterPageUpFov).to.be.lessThan(initialFov);
+
+              dispatchSyntheticEvent(element, 'keydown', {key: 'PageDown'});
+              settleControls(controls);
+              expect(controls.getFieldOfView())
+                  .to.be.greaterThan(afterPageUpFov);
+            });
       });
     });
   });
