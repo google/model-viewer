@@ -826,9 +826,13 @@ export class SmoothControls extends EventDispatcher<{
   private onWheel = (event: Event) => {
     this.changeSource = ChangeSource.USER_INTERACTION;
 
-    const deltaZoom = (event as WheelEvent).deltaY *
-        ((event as WheelEvent).deltaMode === 1 ? 18 : 1) * ZOOM_SENSITIVITY *
-        this.zoomSensitivity / 30;
+    const wheelEvent = event as WheelEvent;
+    const zoomSensitivity = wheelEvent.ctrlKey ?
+        Math.abs(this.zoomSensitivity) :
+        this.zoomSensitivity;
+    const deltaZoom = wheelEvent.deltaY *
+        (wheelEvent.deltaMode === 1 ? 18 : 1) * ZOOM_SENSITIVITY *
+        zoomSensitivity / 30;
     this.userAdjustOrbit(0, 0, deltaZoom);
 
     event.preventDefault();

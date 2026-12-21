@@ -466,7 +466,10 @@ export const ControlsMixin = <T extends Constructor<ModelViewerElementBase>>(
     }
 
     zoom(keyPresses: number) {
-      const event = new WheelEvent('wheel', {deltaY: -30 * keyPresses});
+      // Set ctrlKey so programmatic zoom preserves its documented direction
+      // even when zoomSensitivity is negative.
+      const event =
+          new WheelEvent('wheel', {deltaY: -30 * keyPresses, ctrlKey: true});
       this[$userInputElement].dispatchEvent(event);
     }
 

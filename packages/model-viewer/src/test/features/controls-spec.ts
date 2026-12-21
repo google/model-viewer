@@ -437,6 +437,27 @@ suite('Controls', () => {
       expect(controls.interactionEnabled).to.be.false;
     });
 
+    test(
+        'preserves zoom() direction when zoom-sensitivity is negative',
+        async () => {
+          element.zoomSensitivity = -1;
+          element.fieldOfView = '20deg';
+          element.jumpCameraToGoal();
+          await element.updateComplete;
+          const initialFov = element.getFieldOfView();
+
+          element.zoom(1);
+          element.jumpCameraToGoal();
+          await element.updateComplete;
+          const zoomedInFov = element.getFieldOfView();
+          expect(zoomedInFov).to.be.lessThan(initialFov);
+
+          element.zoom(-2);
+          element.jumpCameraToGoal();
+          await element.updateComplete;
+          expect(element.getFieldOfView()).to.be.greaterThan(zoomedInFov);
+        });
+
     suite('when user is interacting', () => {
       test('sets an appropriate camera-change event source', async () => {
         await rafPasses();
