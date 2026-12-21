@@ -16,7 +16,7 @@
 import '../../renderer-gate.js';
 
 import {expect} from 'chai';
-import {Material, MeshStandardMaterial, Texture as ThreeTexture} from 'three';
+import {Material, MeshPhysicalMaterial, MeshStandardMaterial, Texture as ThreeTexture} from 'three';
 
 import {$threeTexture} from '../../../features/scene-graph/image.js';
 import {$lazyLoadGLTFInfo} from '../../../features/scene-graph/material.js';
@@ -32,6 +32,8 @@ const HELMET_GLB_PATH = assetPath(
     'models/glTF-Sample-Assets/Models/DamagedHelmet/glTF-Binary/DamagedHelmet.glb');
 const ALPHA_BLEND_MODE_TEST = assetPath(
     'models/glTF-Sample-Assets/Models/AlphaBlendModeTest/glTF-Binary/AlphaBlendModeTest.glb');
+const SPECULAR_TEST_GLB_PATH = assetPath(
+    'models/glTF-Sample-Assets/Models/SpecularTest/glTF-Binary/SpecularTest.glb');
 const REPLACEMENT_TEXTURE_PATH = assetPath(
     'models/glTF-Sample-Assets/Models/BoxTextured/glTF/CesiumLogoFlat.png');
 suite('scene-graph/material', () => {
@@ -144,6 +146,46 @@ suite('scene-graph/material', () => {
       }
 
       expect(threeTexture.uuid).to.be.equal(newUUID);
+    });
+  });
+
+  suite('Test PBR Next Texture Slots', () => {
+    let element: ModelViewerElement;
+    let texture: Texture|null;
+
+    setup(async () => {
+      element = new ModelViewerElement();
+      element.src = SPECULAR_TEST_GLB_PATH;
+      document.body.insertBefore(element, document.body.firstChild);
+      await waitForEvent(element, 'load');
+
+      texture = await element.createTexture(REPLACEMENT_TEXTURE_PATH);
+    });
+
+    teardown(() => {
+      document.body.removeChild(element);
+      texture = null;
+    });
+
+    test('Set a new specular color map', async () => {
+      // M4_whiteTex uses KHR_materials_specular, so three.js backs it with
+      // MeshPhysicalMaterials, which have specular color and sheen color maps.
+      const material = element.model!.getMaterialByName('M4_whiteTex')!;
+      const threeMaterials =
+          [...material[$correlatedObjects] as Set<MeshPhysicalMaterial>];
+      const sheenColorMaps =
+          threeMaterials.map((threeMaterial) => threeMaterial.sheenColorMap);
+
+      material.specularColorTexture.setTexture(texture);
+
+      const threeTexture: ThreeTexture = texture!.source[$threeTexture];
+
+      threeMaterials.forEach((threeMaterial, index) => {
+        expect(threeMaterial.specularColorMap).to.be.eq(threeTexture);
+        // Setting the specular color map must not touch the sheen color map.
+        expect(threeMaterial.sheenColorMap === sheenColorMaps[index])
+            .to.be.true;
+      });
     });
   });
 

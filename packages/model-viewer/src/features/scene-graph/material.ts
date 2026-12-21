@@ -570,7 +570,7 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
 
   get specularColorTexture(): TextureInfo {
     this[$ensureMaterialIsLoaded]();
-    return this[$pbrTextures].get(TextureUsage.SheenColor)!;
+    return this[$pbrTextures].get(TextureUsage.SpecularColor)!;
   }
 
   setSpecularFactor(specularFactor: number) {
