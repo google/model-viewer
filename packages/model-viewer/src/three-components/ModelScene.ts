@@ -952,6 +952,13 @@ export class ModelScene extends Scene {
           mixer.stopAllAction();
           this.mixerPausedStates[i] = true;
         } else {
+          // A finished ping-pong action can report zero animation time while
+          // still clamped at the clip duration. Clear its loop count on replay.
+          if (action.loop === LoopPingPong && action.paused &&
+              action.clampWhenFinished && this.animationTimeScale > 0 &&
+              action.time === action.getClip().duration) {
+            action.reset();
+          }
           action.paused = false;
           this.mixerPausedStates[i] = false;
           // Crossfade behavior doesn't work perfectly when the actions don't
