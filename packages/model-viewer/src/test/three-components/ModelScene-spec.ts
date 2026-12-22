@@ -16,7 +16,7 @@
 import '../renderer-gate.js';
 
 import {expect} from 'chai';
-import {LoopRepeat, Matrix4, Mesh, SphereGeometry, Vector3} from 'three';
+import {AnimationClip, LoopRepeat, Matrix4, Mesh, NumberKeyframeTrack, SphereGeometry, Vector3} from 'three';
 
 import {$scene} from '../../model-viewer-base.js';
 import {ModelViewerElement} from '../../model-viewer.js';
@@ -65,6 +65,30 @@ suite('ModelScene', () => {
         expect(scene.shadow).to.be.ok;
       });
     });
+
+    test('seeking a paused animation to its duration shows the final frame',
+        () => {
+          const gltf = scene.currentGLTF!;
+          const clip = new AnimationClip(
+              'seek-test', 5,
+              [new NumberKeyframeTrack('.position[x]', [0, 5], [0, 10])]);
+          gltf.animations.push(clip);
+          try {
+            scene.playAnimation(clip.name);
+            scene.pauseAnimation();
+            expect(element.paused).to.be.true;
+
+            element.currentTime = 2.5;
+            expect(gltf.scene.position.x).to.be.closeTo(5, 0.000001);
+            element.currentTime = element.duration;
+            expect(element.currentTime).to.be.equal(5);
+            expect(gltf.scene.position.x).to.be.closeTo(10, 0.000001);
+            element.currentTime = 0;
+            expect(gltf.scene.position.x).to.be.closeTo(0, 0.000001);
+          } finally {
+            gltf.animations.pop();
+          }
+        });
 
     test('can append and play an animation', () => {
       expect(scene.animationNames.length).to.be.greaterThan(0);
