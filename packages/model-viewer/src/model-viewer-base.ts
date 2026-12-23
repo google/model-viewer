@@ -434,6 +434,7 @@ export default class ModelViewerElementBase extends ReactiveElement {
 
     this.removeEventListener('focus', this[$onFocus]);
     this.removeEventListener('blur', this[$onBlur]);
+    this[$setStatusText]('');
     this.removeEventListener('extra-model-changed', this[$onExtraModelChanged]);
 
     const defaultSlot =
@@ -651,24 +652,35 @@ export default class ModelViewerElementBase extends ReactiveElement {
     this[$status] = status;
     const rootNode = this.getRootNode() as Document | ShadowRoot | null;
     // Only change the aria-label if <model-viewer> is currently focused:
-    if (rootNode != null && rootNode.activeElement === this &&
-        this[$statusElement].textContent !== status) {
+    if (rootNode != null && rootNode.activeElement === this) {
       this[$setStatusText](status);
     }
   }
 
   [$setStatusText](text: string) {
-    this[$statusElement].textContent = text;
+    const hasStatus = typeof text === 'string' && text.trim().length > 0;
+    const nextText = hasStatus ? text : '';
+    if (this[$statusElement].textContent !== nextText) {
+      this[$statusElement].textContent = nextText;
+    }
     // Only expose the "Live announcements" region while it has something in
     // it, so screen readers don't list an empty landmark for every
     // <model-viewer> on the page.
     const region = this[$statusElement].parentElement!;
-    if (text) {
-      region.setAttribute('role', 'region');
-      region.setAttribute('aria-label', 'Live announcements');
+    if (hasStatus) {
+      if (region.getAttribute('role') !== 'region') {
+        region.setAttribute('role', 'region');
+      }
+      if (region.getAttribute('aria-label') !== 'Live announcements') {
+        region.setAttribute('aria-label', 'Live announcements');
+      }
     } else {
-      region.removeAttribute('role');
-      region.removeAttribute('aria-label');
+      if (region.hasAttribute('role')) {
+        region.removeAttribute('role');
+      }
+      if (region.hasAttribute('aria-label')) {
+        region.removeAttribute('aria-label');
+      }
     }
   }
 
