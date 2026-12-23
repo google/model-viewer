@@ -17,7 +17,7 @@ import './renderer-gate.js';
 
 import {expect} from 'chai';
 
-import {$renderer, $scene, $userInputElement} from '../model-viewer-base.js';
+import {$renderer, $scene, $statusElement, $updateStatus, $userInputElement} from '../model-viewer-base.js';
 import {ModelViewerElement} from '../model-viewer.js';
 import {Renderer} from '../three-components/Renderer.js';
 import {timePasses, waitForEvent} from '../utilities.js';
@@ -77,6 +77,104 @@ suite('ModelViewerElementBase', () => {
           expect(input.getAttribute('aria-label'))
               .to.be.equal(defaultAriaLabel);
         });
+      });
+    });
+
+    suite('live announcements', () => {
+      test('only exposes the region while it has a status', async () => {
+        const status = element[$statusElement];
+        const region = status.parentElement!;
+        expect(region.hasAttribute('role')).to.be.false;
+        expect(region.hasAttribute('aria-label')).to.be.false;
+
+        // The input can only take focus once the poster is gone.
+        element.src = assetPath('models/cube.gltf');
+        await waitForEvent(element, 'poster-dismissed');
+        expect(region.hasAttribute('role')).to.be.false;
+
+        element[$updateStatus]('Loading');
+        input.focus();
+        expect(status.textContent).to.be.equal('Loading');
+        expect(region.getAttribute('role')).to.be.equal('region');
+        expect(region.getAttribute('aria-label'))
+            .to.be.equal('Live announcements');
+
+        input.blur();
+        expect(status.textContent).to.be.equal('');
+        expect(region.hasAttribute('role')).to.be.false;
+        expect(region.hasAttribute('aria-label')).to.be.false;
+      });
+
+      test(
+          'updates region attributes while focused without redundant writes or exposing whitespace',
+          async () => {
+            const status = element[$statusElement];
+            const region = status.parentElement!;
+
+            element.src = assetPath('models/cube.gltf');
+            await waitForEvent(element, 'poster-dismissed');
+
+            element[$updateStatus]('   ');
+            input.focus();
+            expect(status.textContent).to.be.equal('');
+            expect(region.hasAttribute('role')).to.be.false;
+            expect(region.hasAttribute('aria-label')).to.be.false;
+
+            const mutations: Array<string|null> = [];
+            const observer = new MutationObserver((records) => {
+              for (const record of records) {
+                mutations.push(record.attributeName);
+              }
+            });
+            observer.observe(region, {attributes: true});
+
+            try {
+              element[$updateStatus]('Loading');
+              await timePasses();
+              expect(status.textContent).to.be.equal('Loading');
+              expect(region.getAttribute('role')).to.be.equal('region');
+              expect(region.getAttribute('aria-label'))
+                  .to.be.equal('Live announcements');
+              expect(mutations).to.deep.equal(['role', 'aria-label']);
+
+              mutations.length = 0;
+              element[$updateStatus]('Ready');
+              await timePasses();
+              expect(status.textContent).to.be.equal('Ready');
+              expect(mutations).to.deep.equal([]);
+
+              element[$updateStatus]('   ');
+              await timePasses();
+              expect(status.textContent).to.be.equal('');
+              expect(region.hasAttribute('role')).to.be.false;
+              expect(region.hasAttribute('aria-label')).to.be.false;
+              expect(mutations).to.deep.equal(['role', 'aria-label']);
+
+              mutations.length = 0;
+              element[$updateStatus]('');
+              await timePasses();
+              expect(mutations).to.deep.equal([]);
+            } finally {
+              observer.disconnect();
+              input.blur();
+            }
+          });
+
+      test('clears region on disconnect while focused', async () => {
+        const status = element[$statusElement];
+        const region = status.parentElement!;
+
+        element.src = assetPath('models/cube.gltf');
+        await waitForEvent(element, 'poster-dismissed');
+
+        element[$updateStatus]('Loading');
+        input.focus();
+        expect(region.getAttribute('role')).to.be.equal('region');
+
+        element.remove();
+        expect(status.textContent).to.be.equal('');
+        expect(region.hasAttribute('role')).to.be.false;
+        expect(region.hasAttribute('aria-label')).to.be.false;
       });
     });
 
