@@ -31,6 +31,7 @@ const ModelViewerElement = class extends ModelViewerElementBase {
 customElements.define('model-viewer-loader', ModelViewerElement);
 
 const ASTRONAUT_GLB_PATH = assetPath('models/Astronaut.glb');
+const MESHOPT_GLB_PATH = assetPath('models/cube-meshopt.glb');
 
 suite('CachingGLTFLoader', () => {
   suite('when loading a glTF', () => {
@@ -77,6 +78,13 @@ suite('CachingGLTFLoader', () => {
 
     test('yields a promise that resolves a group', async () => {
       const {scene} = await loader.load(ASTRONAUT_GLB_PATH, element);
+      expect(scene).to.be.ok;
+      expect(scene!.type).to.be.equal('Group');
+    });
+
+    test('decodes meshopt without a decoder location', async () => {
+      expect(CachingGLTFLoader.getMeshoptDecoderLocation()).to.be.undefined;
+      const {scene} = await loader.load(MESHOPT_GLB_PATH, element);
       expect(scene).to.be.ok;
       expect(scene!.type).to.be.equal('Group');
     });

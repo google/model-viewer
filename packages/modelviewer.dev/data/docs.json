@@ -128,7 +128,7 @@
       {
         "name": "meshoptDecoderLocation",
         "htmlName": "meshoptDecoderLocation",
-        "description": "This static, writable property sets <span class='attribute'>&lt;model-viewer&gt;</span>'s Meshopt decoder location URL. By default, the Meshopt decoder is not enabled.",
+        "description": "This static, writable property sets <span class='attribute'>&lt;model-viewer&gt;</span>'s Meshopt decoder location URL. The Meshopt decoder is bundled and enabled by default, so setting it is not required.",
         "links": [
           "<a href=\"../examples/loading/#meshoptSupport\"><span class='attribute'>meshoptDecoderLocation</span> example</a>"
         ]
