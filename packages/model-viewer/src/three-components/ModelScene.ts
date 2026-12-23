@@ -409,12 +409,19 @@ export class ModelScene extends Scene {
     this.bakedShadows.clear();
 
     const {_models} = this;
+    this._models = [];
     for (const mod of _models) {
       if (mod != null) {
+        // Hotspots outlive their model. Move them back to the target, so that
+        // they can be attached to the next model once it has loaded.
+        for (const child of [...mod.children]) {
+          if (child instanceof Hotspot) {
+            this.updateHotspotAttachment(child);
+          }
+        }
         mod.removeFromParent();
       }
     }
-    this._models = [];
 
     const gltfs = this._currentGLTFs;
     for (const gltf of gltfs) {
