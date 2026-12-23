@@ -26,11 +26,10 @@ supported to provide a seamless development experience.
 The `<model-viewer>` web component can be installed from [NPM](https://npmjs.org):
 
 ```sh
-# install peer dependency ThreeJS
-npm install three 
-# install package
 npm install @google/model-viewer
 ```
+
+npm 7 and later install the compatible Three.js peer dependency automatically.
 
 Finally, include the `<model-viewer>` script in your project.
 
