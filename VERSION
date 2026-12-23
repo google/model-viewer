@@ -1,0 +1,25 @@
+commit 84aa2eb0c6b7798ae761dc5abb3647af13b6a72f
+Author: Aloys Jehwin <124761596+AloysJehwin@users.noreply.github.com>
+Date:   Thu Dec 24 01:47:05 2026 +0530
+
+    fix: only expose the live announcements region while it has a status (#5238)
+    
+    * fix: only expose the live announcements region while it has a status
+    
+    The status span sits in a wrapper with role="region" and
+    aria-label="Live announcements". The status text is only filled in while
+    <model-viewer> has focus and is cleared on blur, so most of the time
+    every <model-viewer> on the page added an empty landmark that screen
+    reader users would find in their landmarks list.
+    
+    The wrapper now starts as a plain div, and the region role and label are
+    set when status text is written and removed again when it is cleared.
+    The role="status" live region itself is unchanged.
+    
+    Fixes #5023
+    
+    * fix: guard live region updates, ignore whitespace statuses, and clear on disconnect
+    
+    ---------
+    
+    Co-authored-by: Diego Teran <dteran@google.com>
