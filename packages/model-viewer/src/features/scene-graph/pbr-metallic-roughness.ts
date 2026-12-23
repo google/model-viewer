@@ -83,6 +83,7 @@ export class PBRMetallicRoughness extends ThreeDOMElement implements
 
   setBaseColorFactor(rgba: RGBA|string) {
     const color = new Color();
+    let shadowChanged = false;
     if (rgba instanceof Array) {
       color.fromArray(rgba);
     } else {
@@ -91,13 +92,17 @@ export class PBRMetallicRoughness extends ThreeDOMElement implements
     for (const material of this[$threeMaterials]) {
       material.color.set(color);
       if (rgba instanceof Array && rgba.length > 3) {
+        if (material.transparent &&
+            (material.opacity === 0) !== (rgba[3] === 0)) {
+          shadowChanged = true;
+        }
         material.opacity = rgba[3];
       } else {
         rgba = [0, 0, 0, material.opacity];
         color.toArray(rgba);
       }
     }
-    this[$onUpdate]();
+    this[$onUpdate](shadowChanged);
   }
 
   setMetallicFactor(value: number) {
