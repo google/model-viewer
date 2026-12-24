@@ -49,4 +49,18 @@ suite('Damper', () => {
     const final = damper.update(initial, goal, FIFTY_FRAME_DELTA, -initial);
     expect(final).to.be.eql(goal);
   });
+
+  test('recovers from NaN current value', () => {
+    const recovered = damper.update(NaN, goal, ONE_FRAME_DELTA, initial);
+    expect(recovered).to.be.eql(goal);
+  });
+
+  test('recovers after velocity is poisoned by a NaN goal', () => {
+    const poisoned = damper.update(initial, NaN, ONE_FRAME_DELTA, initial);
+    expect(Number.isNaN(poisoned)).to.be.true;
+    const recovered = damper.update(poisoned, goal, ONE_FRAME_DELTA, initial);
+    expect(recovered).to.be.eql(goal);
+    const next = damper.update(recovered, goal, ONE_FRAME_DELTA, initial);
+    expect(next).to.be.eql(goal);
+  });
 });
