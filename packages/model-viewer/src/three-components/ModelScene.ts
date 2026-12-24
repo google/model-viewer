@@ -831,8 +831,19 @@ export class ModelScene extends Scene {
   }
 
   set animationTime(value: number) {
-    for (const mixer of this.mixers) {
+    for (let i = 0; i < this.mixers.length; i++) {
+      const mixer = this.mixers[i];
       mixer.setTime(value);
+
+      // A looping action wraps to the first frame when setTime() reaches its
+      // duration. While scrubbing a paused animation, the end of the timeline
+      // should instead display the last frame.
+      const action = this.currentAnimationActions[i];
+      if (this.mixerPausedStates[i] && action != null &&
+          action.loop === LoopRepeat && value === action.getClip().duration) {
+        action.time = value;
+        mixer.update(0);
+      }
     }
     this.queueShadowRender();
   }
