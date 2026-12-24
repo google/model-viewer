@@ -191,6 +191,25 @@ suite('Animation', () => {
         await animationsPlay;
       });
 
+      test('can replay a completed ping-pong animation', () => {
+        const scene = element[$scene];
+        const duration = element.duration;
+        expect(duration).to.be.greaterThan(0);
+        scene.updateAnimation(duration * 1.2);
+        scene.updateAnimation(duration * 0.9);
+        expect(animationIsPlaying(element)).to.be.false;
+        expect(element.currentTime).to.equal(0);
+
+        element.play({repetitions: 2, pingpong: true});
+        scene.updateAnimation(duration * 0.25);
+        expect(element.currentTime).to.be.closeTo(duration * 0.25, 0.000001);
+        scene.updateAnimation(duration);
+        expect(element.currentTime).to.be.closeTo(duration * 0.75, 0.000001);
+        scene.updateAnimation(duration);
+        expect(animationIsPlaying(element)).to.be.false;
+        expect(element.currentTime).to.equal(0);
+      });
+
       test.skip('plays forward, backward, and stops', async () => {
         await timePasses(element.duration * 0.8 * 1000);
         expect(animationIsPlaying(element), 'failed to start playing!')
