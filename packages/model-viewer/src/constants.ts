@@ -67,14 +67,18 @@ export const IS_OCULUS = /OculusBrowser/.test(navigator.userAgent);
 export const IS_IOS_CHROME = IS_IOS && /CriOS\//.test(navigator.userAgent);
 export const IS_IOS_SAFARI = IS_IOS && IS_SAFARI;
 // DuckDuckGo for iOS sends either the older "DuckDuckGo/" token or, by default
-// in current versions, the "Ddg/" brand token.
+// in current versions, the "Ddg/" brand token. Ecosia for iOS replaces
+// "FxiOS/" with "(Ecosia ios@<version>)".
 export const IOS_THIRDPARTY_USER_AGENT =
-    /CriOS\/|EdgiOS\/|FxiOS\/|GSA\/|DuckDuckGo\/|Ddg\//;
+    /CriOS\/|EdgiOS\/|FxiOS\/|GSA\/|DuckDuckGo\/|Ddg\/|Ecosia ios@/;
 export const IS_IOS_THIRDPARTY =
     IS_IOS && IOS_THIRDPARTY_USER_AGENT.test(navigator.userAgent);
 export const IS_IOS_GSA = IS_IOS && /GSA\//.test(navigator.userAgent);
 
-export const IS_SCENEVIEWER_CANDIDATE = IS_ANDROID && !IS_FIREFOX && !IS_OCULUS;
+export const isSceneViewerCandidate = (userAgent: string): boolean =>
+    /android/i.test(userAgent) && !/OculusBrowser/.test(userAgent);
+
+export const IS_SCENEVIEWER_CANDIDATE = IS_ANDROID && !IS_OCULUS;
 
 // Extend Window type with webkit property,
 // required to check if iOS is running within a WKWebView browser instance.
@@ -91,7 +95,8 @@ export const IS_WKWEBVIEW =
 // instance, check for ARQL feature support. Otherwise, if running in a
 // WKWebView instance, check for known ARQL compatible iOS browsers, including:
 // Chrome (CriOS), Edge (EdgiOS), Firefox (FxiOS), Google App (GSA), DuckDuckGo
-// (DuckDuckGo, Ddg). All other iOS browsers / apps will fail by default.
+// (DuckDuckGo, Ddg), and Ecosia (Ecosia ios@). All other iOS browsers / apps
+// will fail by default.
 export const IS_AR_QUICKLOOK_CANDIDATE = (() => {
   if (IS_IOS) {
     if (IS_IOS_THIRDPARTY) {
