@@ -160,6 +160,57 @@ suite('Annotation', () => {
       expect(hotspotData?.facingCamera).to.be.true;
     });
 
+    suite('replacing it with a hotspot of the same name', () => {
+      let hotspot2: HTMLElement;
+
+      const getHotspots = () => scene.target.children.filter(
+          (child): child is Hotspot => child instanceof Hotspot);
+
+      setup(() => {
+        hotspot2 = document.createElement('div');
+        hotspot2.setAttribute('slot', 'hotspot-1');
+        hotspot2.setAttribute('data-position', '0m 1m 2m');
+        hotspot2.setAttribute('data-normal', '1m 0m 0m');
+      });
+
+      teardown(() => {
+        hotspot2.remove();
+      });
+
+      const expectNewData = () => {
+        const hotspots = getHotspots();
+        expect(hotspots.length).to.be.equal(1);
+        expect(hotspots[0].position).to.be.deep.equal(new Vector3(0, 1, 2));
+        expect(hotspots[0].normal).to.be.deep.equal(new Vector3(1, 0, 0));
+      };
+
+      test('uses the data of the new hotspot', async () => {
+        hotspot.replaceWith(hotspot2);
+        await timePasses();
+
+        expectNewData();
+      });
+
+      test('uses the new data after the element was moved', async () => {
+        document.body.appendChild(element);
+        hotspot.remove();
+        element.appendChild(hotspot2);
+        await timePasses();
+
+        expectNewData();
+      });
+
+      test('uses the new data when replaced while disconnected', async () => {
+        element.remove();
+        hotspot.remove();
+        element.appendChild(hotspot2);
+        document.body.appendChild(element);
+        await timePasses();
+
+        expectNewData();
+      });
+    });
+
     suite('adding a second hotspot with the same name', () => {
       let hotspot2: HTMLElement;
 
