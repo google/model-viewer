@@ -21,7 +21,7 @@ import {Mesh, MeshPhysicalMaterial, MeshStandardMaterial} from 'three';
 import {$currentGLTF} from '../../features/scene-graph.js';
 import {$primitivesList} from '../../features/scene-graph/model.js';
 import {PrimitiveNode} from '../../features/scene-graph/nodes/primitive-node.js';
-import {$scene} from '../../model-viewer-base.js';
+import {$renderer, $scene} from '../../model-viewer-base.js';
 import {ModelViewerElement} from '../../model-viewer.js';
 import {ModelViewerGLTFInstance} from '../../three-components/gltf-instance/ModelViewerGLTFInstance.js';
 import {ModelScene} from '../../three-components/ModelScene.js';
@@ -200,6 +200,23 @@ suite('SceneGraph', () => {
 
   teardown(() => {
     document.body.removeChild(element);
+  });
+
+  test('can be rescaled when AR renderer is unavailable', async () => {
+    element.src = CUBE_GLB_PATH;
+    await waitForEvent(element, 'load');
+
+    const renderer = element[$renderer];
+    const {arRenderer} = renderer;
+    renderer.arRenderer = null as any;
+    try {
+      element.scale = '1 2 3';
+      await (element as any).updated(new Map([['scale', '1 1 1']]));
+    } finally {
+      renderer.arRenderer = arRenderer;
+    }
+
+    expect(element.getDimensions().y).to.be.eq(2);
   });
 
   suite('scene export', () => {

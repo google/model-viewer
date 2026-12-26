@@ -206,7 +206,7 @@ export const SceneGraphMixin = <T extends Constructor<ModelViewerElementBase>>(
         scene.applyTransform();
         scene.updateBoundingBox();
         scene.updateShadow();
-        this[$renderer].arRenderer.onUpdateScene();
+        this[$renderer].arRenderer?.onUpdateScene();
         this[$needsRender]();
       }
     }
