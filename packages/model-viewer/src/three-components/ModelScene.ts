@@ -13,9 +13,8 @@
  * limitations under the License.
  */
 
-import {AnimationAction, AnimationActionLoopStyles, AnimationClip, AnimationMixer, AnimationMixerEventMap, Box3, Camera, Euler, Event as ThreeEvent, Intersection, LoopOnce, LoopPingPong, LoopRepeat, Material, Matrix3, Matrix4, Mesh, NeutralToneMapping, Object3D, PerspectiveCamera, Raycaster, Scene, Sphere, Texture, ToneMapping, Triangle, Vector2, Vector3, WebGLRenderer, XRTargetRaySpace} from 'three';
+import {AnimationAction, AnimationActionLoopStyles, AnimationClip, AnimationMixer, AnimationMixerEventMap, Box3, Camera, Euler, Event as ThreeEvent, Intersection, LoopOnce, LoopPingPong, LoopRepeat, Material, Matrix3, Matrix4, Mesh, NeutralToneMapping, Object3D, PerspectiveCamera, Raycaster, Scene, SkinnedMesh, Sphere, Texture, ToneMapping, Triangle, Vector2, Vector3, WebGLRenderer, XRTargetRaySpace} from 'three';
 import {CSS2DRenderer} from 'three/examples/jsm/renderers/CSS2DRenderer.js';
-import {reduceVertices} from 'three/examples/jsm/utils/SceneUtils.js';
 
 import {$currentGLTF, $model, $originalGltfJson} from '../features/scene-graph.js';
 import {$nodeFromIndex, $nodeFromPoint} from '../features/scene-graph/model.js';
@@ -32,6 +31,35 @@ import {Shadow} from './Shadow.js';
 
 export const GROUNDED_SKYBOX_SIZE = 10;
 const MIN_SHADOW_RATIO = 100;
+
+/**
+ * Reduces over the world-space vertices of all visible objects. Unlike three's
+ * version, this applies matrixWorld to skinned meshes, whose bindMatrixInverse
+ * is only refreshed by updateMatrixWorld().
+ */
+const reduceVertices = <T>(
+    object: Object3D, func: (value: T, vertex: Vector3) => T, value: T): T => {
+  const vertex = new Vector3();
+  object.updateMatrixWorld(true);
+  object.traverseVisible((child) => {
+    const mesh = child as Mesh;
+    const position = mesh.geometry?.attributes.position;
+    // Not drawn, and would give NaN as matrixWorld has no inverse.
+    if ((mesh as SkinnedMesh).isSkinnedMesh &&
+        mesh.matrixWorld.determinant() === 0) {
+      return;
+    }
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      if (mesh.isMesh) {
+        mesh.getVertexPosition(i, vertex);
+      } else {
+        vertex.fromBufferAttribute(position, i);
+      }
+      value = func(value, vertex.applyMatrix4(mesh.matrixWorld));
+    }
+  });
+  return value;
+};
 
 export interface ModelLoadEvent extends ThreeEvent {
   url: string;
