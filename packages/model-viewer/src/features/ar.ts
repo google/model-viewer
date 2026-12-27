@@ -1,3 +1,68 @@
+
+const USDZ_UV_ATTRIBUTES = ['uv', 'uv1', 'uv2', 'uv3'] as const;
+
+const USDZ_TEXTURE_KEYS = [
+  'map',
+  'alphaMap',
+  'aoMap',
+  'emissiveMap',
+  'metalnessMap',
+  'normalMap',
+  'roughnessMap',
+] as const;
+
+export function findUnusedUVSets(root: Object3D): string[] {
+  const unused = new Set<string>();
+
+  root.traverse((obj) => {
+    const mesh = obj as {
+      isMesh?: boolean;
+      geometry?: {attributes?: Record<string, unknown>};
+      material?: Record<string, unknown>|Array<Record<string, unknown>>;
+    };
+    if (!mesh.isMesh || !mesh.geometry?.attributes || !mesh.material) {
+      return;
+    }
+
+    const attributes = mesh.geometry.attributes;
+    const presentUVs = USDZ_UV_ATTRIBUTES.filter(
+        (attr) => attributes[attr] !== undefined);
+    if (presentUVs.length === 0) {
+      return;
+    }
+
+    const materials =
+        Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const usedUVs = new Set<string>();
+
+    for (const mat of materials) {
+      if (!mat) {
+        continue;
+      }
+      for (const key of USDZ_TEXTURE_KEYS) {
+        const tex = mat[key] as {channel?: number}|undefined;
+        if (!tex) {
+          continue;
+        }
+        const channel = tex.channel ?? 0;
+        const attrName = channel === 0 ? 'uv' : `uv${channel}`;
+        usedUVs.add(attrName);
+        if (key === 'aoMap' && channel === 0 && attributes.uv2 !== undefined) {
+          usedUVs.add('uv2');
+        }
+      }
+    }
+
+    for (const uvAttr of presentUVs) {
+      if (!usedUVs.has(uvAttr)) {
+        unused.add(uvAttr);
+      }
+    }
+  });
+
+  return Array.from(unused);
+}
+
 /* @license
  * Copyright 2019 Google LLC. All Rights Reserved.
  * Licensed under the Apache License, Version 2.0 (the 'License');
@@ -549,6 +614,14 @@ configuration or device capabilities');
               isNaN(parsedMaxTextureSize) ?
           Infinity :
           Math.max(parsedMaxTextureSize, 16);
+
+      const unusedUVSets = findUnusedUVSets(target);
+      if (unusedUVSets.length > 0) {
+        console.warn(
+            `Model contains unused UV set(s) (${unusedUVSets.join(', ')}). ` +
+            'USDZExporter writes all UV sets into the .usda file, which can ' +
+            'inflate file size or cause iOS AR Quick Look failures.');
+      }
 
       const exporter = new USDZExporter();
       // Compressed (e.g. KTX2) textures must be decompressed before they can be
