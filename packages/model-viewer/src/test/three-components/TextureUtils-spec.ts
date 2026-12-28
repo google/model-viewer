@@ -33,6 +33,16 @@ const KTX2_URL = assetPath('models/CesiumLogoFlat.ktx2');
 // three.js example texture (examples/textures/ktx2/2d_uastc_hdr4x4.ktx2, MIT).
 const KTX2_UASTC_HDR_URL = assetPath('models/UASTC_HDR_4x4.ktx2');
 
+suite('Lottie loader import', () => {
+  test('preserves the Webpack and Vite directives', () => {
+    const loaderImport =
+        TextureUtils.prototype.getLottieLoader.toString().match(
+            /import\(([^)]*this\.lottieLoaderUrl)\)/);
+    expect(loaderImport?.[1]).to.include('webpackIgnore: true');
+    expect(loaderImport?.[1]).to.include('@vite-ignore');
+  });
+});
+
 suite('TextureUtils', () => {
   let threeRenderer: WebGLRenderer;
 
