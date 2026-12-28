@@ -21,7 +21,7 @@ import {GLTF, GLTFElement} from '../../three-components/gltf-instance/gltf-2.0.j
 import {Model as ModelInterface} from './api.js';
 import {$finalMaterials, $setActive, $variantIndices, Material} from './material.js';
 import {Node, PrimitiveNode} from './nodes/primitive-node.js';
-import {$correlatedObjects} from './three-dom-element.js';
+import {$correlatedObjects, OnUpdate} from './three-dom-element.js';
 
 
 
@@ -75,12 +75,12 @@ export class Model implements ModelInterface {
   private[$hierarchy] = new Array<Node>();
   private[$roots] = new Array<Node>();
   private[$primitivesList] = new Array<PrimitiveNode>();
-  private[$modelOnUpdate]: () => void = () => {};
+  private[$modelOnUpdate]: OnUpdate = () => {};
   private[$variantData] = new Map<string, VariantData>();
 
   constructor(
       correlatedSceneGraph: CorrelatedSceneGraph,
-      onUpdate: () => void = () => {}) {
+      onUpdate: OnUpdate = () => {}) {
     this[$modelOnUpdate] = onUpdate;
     const {gltf, threeGLTF, gltfElementMap} = correlatedSceneGraph;
 

@@ -21,7 +21,7 @@ import {Mesh, MeshPhysicalMaterial, MeshStandardMaterial} from 'three';
 import {$currentGLTF} from '../../features/scene-graph.js';
 import {$primitivesList} from '../../features/scene-graph/model.js';
 import {PrimitiveNode} from '../../features/scene-graph/nodes/primitive-node.js';
-import {$scene} from '../../model-viewer-base.js';
+import {$renderer, $scene} from '../../model-viewer-base.js';
 import {ModelViewerElement} from '../../model-viewer.js';
 import {ModelViewerGLTFInstance} from '../../three-components/gltf-instance/ModelViewerGLTFInstance.js';
 import {ModelScene} from '../../three-components/ModelScene.js';
@@ -295,6 +295,84 @@ suite('SceneGraph', () => {
         expect(gltfRoot.children[0].userData.variantMaterials.size).to.be.eq(3);
         expect(gltfRoot.children[1].userData.variantMaterials.size).to.be.eq(3);
       });
+
+      test('updates shadows for fully transparent materials', async () => {
+        element.variantName = 'Yellow Red';
+        await waitForEvent(element, 'variant-applied');
+
+        const scene = element[$scene];
+        scene.setShadowIntensity(1);
+        const renderer = element[$renderer].threeRenderer;
+        const material = element.model!.getMaterialByName('red')!;
+        // Sample each cube's footprint in the contact shadow texture.
+        const shadowAlpha = (x: number) => {
+          scene.renderShadow(renderer);
+          const target = scene.shadow!['renderTarget']!;
+          const pixel = new Uint8Array(4);
+          renderer.readRenderTargetPixels(
+              target,
+              Math.floor(x * target.width),
+              Math.floor(target.height / 2),
+              1,
+              1,
+              pixel);
+          return pixel[3];
+        };
+
+        expect(shadowAlpha(0.8)).to.be.greaterThan(0);
+        material.setAlphaMode('BLEND');
+        material.pbrMetallicRoughness.setBaseColorFactor([1, 0, 0, 0]);
+        expect(shadowAlpha(0.8)).to.equal(0);
+        expect(shadowAlpha(0.2)).to.be.greaterThan(0);
+
+        element.variantName = null;
+        await waitForEvent(element, 'variant-applied');
+        expect(shadowAlpha(0.8)).to.be.greaterThan(0);
+        element.variantName = 'Yellow Red';
+        await waitForEvent(element, 'variant-applied');
+        expect(shadowAlpha(0.8)).to.equal(0);
+
+        material.pbrMetallicRoughness.setBaseColorFactor([1, 0, 0, 0.5]);
+        expect(shadowAlpha(0.8)).to.be.greaterThan(0);
+        material.pbrMetallicRoughness.setBaseColorFactor([1, 0, 0, -0.5]);
+        expect(shadowAlpha(0.8)).to.equal(0);
+        material.pbrMetallicRoughness.setBaseColorFactor([1, 0, 0, 0]);
+        expect(shadowAlpha(0.8)).to.equal(0);
+        material.setAlphaMode('OPAQUE');
+        expect(shadowAlpha(0.8)).to.be.greaterThan(0);
+
+        material.setAlphaMode('MASK');
+        expect(shadowAlpha(0.8)).to.equal(0);
+        material.pbrMetallicRoughness.setBaseColorFactor([1, 0, 0, 0.4]);
+        expect(shadowAlpha(0.8)).to.equal(0);
+        material.setAlphaCutoff(0.2);
+        expect(shadowAlpha(0.8)).to.be.greaterThan(0);
+        material.setAlphaCutoff(0.8);
+        expect(shadowAlpha(0.8)).to.equal(0);
+        material.setAlphaMode('OPAQUE');
+        expect(shadowAlpha(0.8)).to.be.greaterThan(0);
+      });
+
+      test(
+          'does not queue shadow re-renders on animated texture frames',
+          async () => {
+            const scene = element[$scene];
+            scene.setShadowIntensity(1);
+            const renderer = element[$renderer].threeRenderer;
+            scene.renderShadow(renderer);
+            expect(scene.shadow!.needsUpdate).to.be.false;
+
+            const texture = element.createCanvasTexture();
+            const animation = new EventTarget();
+            Object.defineProperty(
+                texture.source, 'animation', {value: animation});
+            element.model!.materials[0]
+                .pbrMetallicRoughness.baseColorTexture.setTexture(texture);
+            expect(scene.shadow!.needsUpdate).to.be.false;
+
+            animation.dispatchEvent(new CustomEvent('enterFrame'));
+            expect(scene.shadow!.needsUpdate).to.be.false;
+          });
 
       test('allows the scene graph to be manipulated', async () => {
         element.variantName = 'Yellow Red';
