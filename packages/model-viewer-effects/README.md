@@ -37,8 +37,10 @@ The effects are not supported in the `<model-viewer>` XR modes, which will rende
 The `<model-viewer-effects>` library can be installed from [NPM](https://npmjs.org):
 
 ```sh
-npm install three @google/model-viewer @google/model-viewer-effects
+npm install @google/model-viewer @google/model-viewer-effects
 ```
+
+npm 7 and later install the compatible Three.js peer dependency automatically.
 
 ### HTML
 
