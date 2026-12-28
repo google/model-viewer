@@ -206,11 +206,45 @@ suite('SceneGraph', () => {
 
         material.pbrMetallicRoughness.setBaseColorFactor([1, 0, 0, 0.5]);
         expect(shadowAlpha(0.8)).to.be.greaterThan(0);
+        material.pbrMetallicRoughness.setBaseColorFactor([1, 0, 0, -0.5]);
+        expect(shadowAlpha(0.8)).to.equal(0);
         material.pbrMetallicRoughness.setBaseColorFactor([1, 0, 0, 0]);
         expect(shadowAlpha(0.8)).to.equal(0);
         material.setAlphaMode('OPAQUE');
         expect(shadowAlpha(0.8)).to.be.greaterThan(0);
+
+        material.setAlphaMode('MASK');
+        expect(shadowAlpha(0.8)).to.equal(0);
+        material.pbrMetallicRoughness.setBaseColorFactor([1, 0, 0, 0.4]);
+        expect(shadowAlpha(0.8)).to.equal(0);
+        material.setAlphaCutoff(0.2);
+        expect(shadowAlpha(0.8)).to.be.greaterThan(0);
+        material.setAlphaCutoff(0.8);
+        expect(shadowAlpha(0.8)).to.equal(0);
+        material.setAlphaMode('OPAQUE');
+        expect(shadowAlpha(0.8)).to.be.greaterThan(0);
       });
+
+      test(
+          'does not queue shadow re-renders on animated texture frames',
+          async () => {
+            const scene = element[$scene];
+            scene.setShadowIntensity(1);
+            const renderer = element[$renderer].threeRenderer;
+            scene.renderShadow(renderer);
+            expect(scene.shadow!.needsUpdate).to.be.false;
+
+            const texture = element.createCanvasTexture();
+            const animation = new EventTarget();
+            Object.defineProperty(
+                texture.source, 'animation', {value: animation});
+            element.model!.materials[0]
+                .pbrMetallicRoughness.baseColorTexture.setTexture(texture);
+            expect(scene.shadow!.needsUpdate).to.be.false;
+
+            animation.dispatchEvent(new CustomEvent('enterFrame'));
+            expect(scene.shadow!.needsUpdate).to.be.false;
+          });
 
       test('allows the scene graph to be manipulated', async () => {
         element.variantName = 'Yellow Red';

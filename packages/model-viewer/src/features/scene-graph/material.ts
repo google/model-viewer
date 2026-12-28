@@ -16,12 +16,13 @@
 import {Color, ColorRepresentation, DoubleSide, FrontSide, MeshPhysicalMaterial, Vector2} from 'three';
 
 import {AlphaMode, RGB} from '../../three-components/gltf-instance/gltf-2.0.js';
+import {isMaterialFullyTransparent} from '../../three-components/Shadow.js';
 
 import {Material as MaterialInterface} from './api.js';
 import {LazyLoader, VariantData} from './model.js';
 import {PBRMetallicRoughness} from './pbr-metallic-roughness.js';
 import {TextureInfo, TextureUsage} from './texture-info.js';
-import {$correlatedObjects, $onUpdate, ThreeDOMElement} from './three-dom-element.js';
+import {$correlatedObjects, $onUpdate, OnUpdate, ThreeDOMElement} from './three-dom-element.js';
 
 
 
@@ -68,7 +69,7 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
   }
 
   constructor(
-      onUpdate: () => void,
+      onUpdate: OnUpdate,
       gltfIndex: number,
       isActive: boolean,
       modelVariants: Map<string, VariantData>,
@@ -90,7 +91,7 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
   }
 
   private[$initialize](): void {
-    const onUpdate = this[$onUpdate] as () => void;
+    const onUpdate = this[$onUpdate];
     const correlatedMaterials =
         this[$correlatedObjects] as Set<MeshPhysicalMaterial>;
 
@@ -281,14 +282,22 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
 
   setAlphaCutoff(cutoff: number): void {
     this[$ensureMaterialIsLoaded]();
-    for (const material of this[$correlatedObjects] as
-         Set<MeshPhysicalMaterial>) {
+    const materials = this[$correlatedObjects] as Set<MeshPhysicalMaterial>;
+    const wasHidden = new Map<MeshPhysicalMaterial, boolean>();
+    for (const material of materials) {
+      wasHidden.set(material, isMaterialFullyTransparent(material));
       material.alphaTest = cutoff;
       material.needsUpdate = true;
     }
     // Set AlphaCutoff to undefined if AlphaMode is not MASK.
     this[$applyAlphaCutoff]();
-    this[$onUpdate]();
+    let shadowChanged = false;
+    for (const material of materials) {
+      if (wasHidden.get(material) !== isMaterialFullyTransparent(material)) {
+        shadowChanged = true;
+      }
+    }
+    this[$onUpdate](shadowChanged);
   }
 
   getAlphaCutoff(): number {
@@ -321,9 +330,7 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
     const transparent = alphaMode === 'BLEND';
     for (const material of this[$correlatedObjects] as
          Set<MeshPhysicalMaterial>) {
-      if (material.opacity === 0 && material.transparent !== transparent) {
-        shadowChanged = true;
-      }
+      const wasHidden = isMaterialFullyTransparent(material);
       material.transparent = transparent;
       material.depthWrite = !transparent;
       if (alphaMode === 'MASK') {
@@ -332,6 +339,9 @@ export class Material extends ThreeDOMElement implements MaterialInterface {
         (material.alphaTest as number | undefined) = undefined;
       }
       material.needsUpdate = true;
+      if (wasHidden !== isMaterialFullyTransparent(material)) {
+        shadowChanged = true;
+      }
     }
     this[$onUpdate](shadowChanged);
   }

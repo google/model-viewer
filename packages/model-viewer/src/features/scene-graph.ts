@@ -125,7 +125,7 @@ export const SceneGraphMixin = <T extends Constructor<ModelViewerElementBase>>(
 
     private[$getOnUpdateMethod]() {
       return (shadowChanged = false) => {
-        if (shadowChanged) {
+        if (shadowChanged === true) {
           this[$scene].queueShadowRender();
         }
         this[$needsRender]();

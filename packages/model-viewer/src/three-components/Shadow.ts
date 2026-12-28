@@ -22,6 +22,11 @@ import {ModelScene} from './ModelScene.js';
 
 export type Side = 'back'|'bottom';
 
+export function isMaterialFullyTransparent(material: Material): boolean {
+  return (material.transparent && material.opacity <= 0) ||
+      (material.alphaTest > 0 && material.opacity < material.alphaTest);
+}
+
 // The softness [0, 1] of the shadow is mapped to a resolution between
 // 2^LOG_MAX_RESOLUTION and 2^LOG_MIN_RESOLUTION.
 const LOG_MAX_RESOLUTION = 9;
@@ -314,8 +319,9 @@ export class Shadow extends Object3D {
     // The depth override ignores opacity. Hide materials, not entire meshes,
     // so opaque groups and children can still cast shadows.
     const hidden: Material[] = [];
-    const hideTransparent = (material: Material) => {
-      if (material.visible && material.transparent && material.opacity === 0) {
+    const hideTransparent = (material: Material|null|undefined) => {
+      if (material != null && material.visible &&
+          isMaterialFullyTransparent(material)) {
         hidden.push(material);
         material.visible = false;
       }

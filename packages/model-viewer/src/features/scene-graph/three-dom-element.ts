@@ -20,6 +20,8 @@ export const $onUpdate = Symbol('onUpdate');
 
 type CorrelatedObjects = Set<Object3D>|Set<Material>|Set<Texture>;
 
+export type OnUpdate = (shadowChanged?: boolean) => void;
+
 /**
  * A SerializableThreeDOMElement is the common primitive of all scene graph
  * elements that have been facaded in the host execution context. It adds
@@ -27,11 +29,11 @@ type CorrelatedObjects = Set<Object3D>|Set<Material>|Set<Texture>;
  * serializability.
  */
 export class ThreeDOMElement {
-  readonly[$onUpdate]: (shadowChanged?: boolean) => void;
+  readonly[$onUpdate]: OnUpdate;
   // The Three.js scene graph construct for this element.
   [$correlatedObjects]: CorrelatedObjects;
 
-  constructor(onUpdate: () => void, correlatedObjects: CorrelatedObjects) {
+  constructor(onUpdate: OnUpdate, correlatedObjects: CorrelatedObjects) {
     this[$onUpdate] = onUpdate;
     this[$correlatedObjects] = correlatedObjects;
   }

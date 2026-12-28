@@ -15,9 +15,11 @@
 
 import {Color, ColorRepresentation, MeshPhysicalMaterial} from 'three';
 
+import {isMaterialFullyTransparent} from '../../three-components/Shadow.js';
+
 import {PBRMetallicRoughness as PBRMetallicRoughnessInterface, RGBA} from './api.js';
 import {TextureInfo, TextureUsage} from './texture-info.js';
-import {$correlatedObjects, $onUpdate, ThreeDOMElement} from './three-dom-element.js';
+import {$correlatedObjects, $onUpdate, OnUpdate, ThreeDOMElement} from './three-dom-element.js';
 
 
 const $threeMaterial = Symbol('threeMaterial');
@@ -43,7 +45,7 @@ export class PBRMetallicRoughness extends ThreeDOMElement implements
   }
 
   constructor(
-      onUpdate: () => void, correlatedMaterials: Set<MeshPhysicalMaterial>) {
+      onUpdate: OnUpdate, correlatedMaterials: Set<MeshPhysicalMaterial>) {
     super(onUpdate, correlatedMaterials);
 
     const {map, metalnessMap} = correlatedMaterials.values().next().value!;
@@ -92,11 +94,11 @@ export class PBRMetallicRoughness extends ThreeDOMElement implements
     for (const material of this[$threeMaterials]) {
       material.color.set(color);
       if (rgba instanceof Array && rgba.length > 3) {
-        if (material.transparent &&
-            (material.opacity === 0) !== (rgba[3] === 0)) {
+        const wasHidden = isMaterialFullyTransparent(material);
+        material.opacity = rgba[3];
+        if (wasHidden !== isMaterialFullyTransparent(material)) {
           shadowChanged = true;
         }
-        material.opacity = rgba[3];
       } else {
         rgba = [0, 0, 0, material.opacity];
         color.toArray(rgba);
