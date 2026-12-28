@@ -66,26 +66,116 @@ suite('ModelScene', () => {
       });
     });
 
-    test('seeking a paused animation to its duration shows the final frame',
+    test(
+        'seeking a paused animation to its duration shows the final frame',
         () => {
           const gltf = scene.currentGLTF!;
           const clip = new AnimationClip(
-              'seek-test', 5,
-              [new NumberKeyframeTrack('.position[x]', [0, 5], [0, 10])]);
+              'seek-test', 5, [new NumberKeyframeTrack(
+                                  '.position[x]', [0, 5], [0, 10])]);
           gltf.animations.push(clip);
           try {
             scene.playAnimation(clip.name);
             scene.pauseAnimation();
             expect(element.paused).to.be.true;
 
-            element.currentTime = 2.5;
+            let loopEvents = 0;
+            const onLoop = () => loopEvents++;
+            element.addEventListener('loop', onLoop);
+            try {
+              element.currentTime = 2.5;
+              expect(gltf.scene.position.x).to.be.closeTo(5, 0.000001);
+              element.currentTime = element.duration;
+              expect(element.currentTime).to.be.equal(5);
+              expect(gltf.scene.position.x).to.be.closeTo(10, 0.000001);
+              expect(loopEvents).to.be.equal(0);
+              element.currentTime = 0;
+              expect(gltf.scene.position.x).to.be.closeTo(0, 0.000001);
+            } finally {
+              element.removeEventListener('loop', onLoop);
+            }
+          } finally {
+            gltf.animations.pop();
+          }
+        });
+
+    test(
+        'seeking a paused finite-repetition animation to its duration does not finish it',
+        () => {
+          const gltf = scene.currentGLTF!;
+          const clip = new AnimationClip(
+              'seek-finite-test', 5, [new NumberKeyframeTrack(
+                                         '.position[x]', [0, 5], [0, 10])]);
+          gltf.animations.push(clip);
+          try {
+            scene.playAnimation(clip.name, 0, LoopRepeat, 2);
+            scene.pauseAnimation();
+
+            let loopEvents = 0;
+            let finishedEvents = 0;
+            const onLoop = () => loopEvents++;
+            const onFinished = () => finishedEvents++;
+            element.addEventListener('loop', onLoop);
+            element.addEventListener('finished', onFinished);
+            try {
+              element.currentTime = element.duration;
+              expect(element.currentTime).to.be.equal(5);
+              expect(gltf.scene.position.x).to.be.closeTo(10, 0.000001);
+
+              element.currentTime = element.duration;
+              expect(element.currentTime).to.be.equal(5);
+              expect(gltf.scene.position.x).to.be.closeTo(10, 0.000001);
+
+              element.currentTime = 2.5;
+              expect(element.currentTime).to.be.closeTo(2.5, 0.000001);
+              expect(gltf.scene.position.x).to.be.closeTo(5, 0.000001);
+              expect(loopEvents).to.be.equal(0);
+              expect(finishedEvents).to.be.equal(0);
+            } finally {
+              element.removeEventListener('loop', onLoop);
+              element.removeEventListener('finished', onFinished);
+            }
+          } finally {
+            gltf.animations.pop();
+          }
+        });
+
+    test(
+        'seeking a paused animation respects timeScale at the clip duration',
+        () => {
+          const gltf = scene.currentGLTF!;
+          const clip = new AnimationClip(
+              'seek-timescale-test', 5, [new NumberKeyframeTrack(
+                                            '.position[x]', [0, 5], [0, 10])]);
+          gltf.animations.push(clip);
+          try {
+            scene.playAnimation(clip.name);
+            scene.pauseAnimation();
+
+            element.timeScale = 0.5;
+            element.currentTime = 5;
+            expect(element.currentTime).to.be.closeTo(2.5, 0.000001);
             expect(gltf.scene.position.x).to.be.closeTo(5, 0.000001);
-            element.currentTime = element.duration;
+            element.currentTime = 10;
             expect(element.currentTime).to.be.equal(5);
             expect(gltf.scene.position.x).to.be.closeTo(10, 0.000001);
-            element.currentTime = 0;
+
+            element.timeScale = 0;
+            element.currentTime = 5;
+            expect(element.currentTime).to.be.equal(0);
             expect(gltf.scene.position.x).to.be.closeTo(0, 0.000001);
+
+            element.timeScale = -1;
+            element.currentTime = 5;
+            expect(element.currentTime).to.be.equal(0);
+            expect(gltf.scene.position.x).to.be.closeTo(0, 0.000001);
+
+            element.timeScale = 2;
+            element.currentTime = 2.5;
+            expect(element.currentTime).to.be.equal(5);
+            expect(gltf.scene.position.x).to.be.closeTo(10, 0.000001);
           } finally {
+            element.timeScale = 1;
             gltf.animations.pop();
           }
         });
@@ -248,8 +338,8 @@ suite('ModelScene', () => {
     });
 
     suite('appendAnimation repetitionCount validation', () => {
-      // Returns the repetitionCount-related warnings emitted while appending the
-      // first animation with the given repetitionCount.
+      // Returns the repetitionCount-related warnings emitted while appending
+      // the first animation with the given repetitionCount.
       const repetitionWarnings = (repetitionCount: any): string[] => {
         const warnings: string[] = [];
         const originalWarn = console.warn;
