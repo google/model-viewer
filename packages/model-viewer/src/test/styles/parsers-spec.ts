@@ -36,6 +36,31 @@ suite('parsers', () => {
       ]);
     });
 
+    test('parses uppercase units as their lowercase form', () => {
+      expect(parseExpressions('123RAD 3.14DEG -1M 2CM 3MM')).to.be.eql([
+        expressionNode([
+          numberNode(123, 'rad'),
+          numberNode(3.14, 'deg'),
+          numberNode(-1, 'm'),
+          numberNode(2, 'cm'),
+          numberNode(3, 'mm')
+        ])
+      ]);
+    });
+
+    test('parses mixed-case units as their lowercase form', () => {
+      expect(parseExpressions('1mM 2Cm 3dEg')).to.be.eql([expressionNode([
+        numberNode(1, 'mm'),
+        numberNode(2, 'cm'),
+        numberNode(3, 'deg')
+      ])]);
+    });
+
+    test('still rejects unknown units regardless of case', () => {
+      expect(parseExpressions('10PX')).to.be.eql([expressionNode(
+          [numberNode(10, null)])]);
+    });
+
     test('parses exponential numbers', () => {
       expect(parseExpressions('123e10mm 123E10 123e-3 4e+3')).to.be.eql([
         expressionNode([
