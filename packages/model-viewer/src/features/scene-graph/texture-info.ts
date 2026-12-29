@@ -24,7 +24,7 @@ const $transform = Symbol('transform');
 export const $materials = Symbol('materials');
 export const $usage = Symbol('usage');
 const $onUpdate = Symbol('onUpdate');
-const $activeVideo = Symbol('activeVideo');
+const $cancelVideoFrame = Symbol('cancelVideoFrame');
 
 // Defines what a texture will be used for.
 export enum TextureUsage {
@@ -71,7 +71,7 @@ export class TextureInfo implements TextureInfoInterface {
   // etc)
   private[$usage]: TextureUsage;
   private[$onUpdate]: () => void;
-  private[$activeVideo] = false;
+  private[$cancelVideoFrame]: (() => void)|null = null;
 
   constructor(
       onUpdate: () => void, usage: TextureUsage,
@@ -98,9 +98,9 @@ export class TextureInfo implements TextureInfoInterface {
     const threeTexture: ThreeTexture|null =
         texture != null ? texture.source[$threeTexture] : null;
 
-    const oldTexture = this[$texture]?.source[$threeTexture] as VideoTexture;
-    if (oldTexture != null && oldTexture.isVideoTexture) {
-      this[$activeVideo] = false;
+    if (this[$cancelVideoFrame] != null) {
+      this[$cancelVideoFrame]();
+      this[$cancelVideoFrame] = null;
     } else if (this[$texture]?.source.animation) {
       this[$texture].source.animation.removeEventListener(
           'enterFrame', this[$onUpdate]);
@@ -110,26 +110,22 @@ export class TextureInfo implements TextureInfoInterface {
 
     if (threeTexture != null && (threeTexture as VideoTexture).isVideoTexture) {
       const element = threeTexture.image as HTMLVideoElement;
-      this[$activeVideo] = true;
-      if (element.requestVideoFrameCallback != null) {
-        const update = () => {
-          if (!this[$activeVideo]) {
-            return;
-          }
-          this[$onUpdate]();
-          element.requestVideoFrameCallback(update);
-        };
-        element.requestVideoFrameCallback(update);
-      } else {
-        const update = () => {
-          if (!this[$activeVideo]) {
-            return;
-          }
-          this[$onUpdate]();
+      const useVideoFrames = element.requestVideoFrameCallback != null;
+      const requestFrame = (): number => useVideoFrames ?
+          element.requestVideoFrameCallback(update) :
           requestAnimationFrame(update);
-        };
-        requestAnimationFrame(update);
-      }
+      const update = () => {
+        frameId = requestFrame();
+        this[$onUpdate]();
+      };
+      let frameId = requestFrame();
+      this[$cancelVideoFrame] = () => {
+        if (useVideoFrames) {
+          element.cancelVideoFrameCallback(frameId);
+        } else {
+          cancelAnimationFrame(frameId);
+        }
+      };
     } else if (texture?.source.animation != null) {
       texture.source.animation.addEventListener('enterFrame', this[$onUpdate]);
     }
