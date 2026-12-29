@@ -208,13 +208,20 @@ export class SmoothControls extends EventDispatcher<{
       const {element} = this;
 
       element.removeEventListener('pointerdown', this.onPointerDown);
-      element.removeEventListener('pointermove', this.onPointerMove);
-      element.removeEventListener('pointerup', this.onPointerUp);
       element.removeEventListener('pointercancel', this.onPointerUp);
       element.removeEventListener('wheel', this.onWheel);
       element.removeEventListener('keydown', this.onKeyDown);
       element.removeEventListener('contextmenu', this.onContext);
 
+      // A gesture can end while the pointer listeners are detached.
+      for (const {id} of this.pointers) {
+        if (element.hasPointerCapture(id)) {
+          element.releasePointerCapture(id);
+        }
+      }
+      this.pointers.length = 0;
+      this.stopTrackingPointers();
+      this.endPointerChange();
       element.style.cursor = '';
       this.touchMode = null;
       this._interactionEnabled = false;
@@ -766,9 +773,7 @@ export class SmoothControls extends EventDispatcher<{
       this.resetRadius();
     }
     if (this.pointers.length === 0) {
-      element.removeEventListener('pointermove', this.onPointerMove);
-      element.removeEventListener('pointerup', this.onPointerUp);
-      element.removeEventListener('touchmove', this.disableScroll);
+      this.stopTrackingPointers();
       if (this.enablePan && this.enableTap) {
         this.recenter(event);
       }
@@ -776,14 +781,25 @@ export class SmoothControls extends EventDispatcher<{
       this.onTouchChange(event);
     }
 
-    (this.scene.element as any)[$panElement].style.opacity = 0;
     element.style.cursor = 'grab';
+    this.endPointerChange();
+  };
+
+  private stopTrackingPointers() {
+    this.element.removeEventListener('pointermove', this.onPointerMove);
+    this.element.removeEventListener('pointerup', this.onPointerUp);
+    this.element.removeEventListener('touchmove', this.disableScroll);
+  }
+
+  private endPointerChange() {
+    (this.scene.element as any)[$panElement].style.opacity = 0;
     this.panPerPixel = 0;
 
     if (this.isUserPointing) {
+      this.isUserPointing = false;
       this.dispatchEvent({type: 'pointer-change-end'});
     }
-  };
+  }
 
   private onTouchChange(event: PointerEvent) {
     if (this.pointers.length === 1) {
