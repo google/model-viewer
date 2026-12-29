@@ -952,12 +952,25 @@ export class ModelScene extends Scene {
           mixer.stopAllAction();
           this.mixerPausedStates[i] = true;
         } else {
-          // A finished ping-pong action can report zero animation time while
-          // still clamped at the clip duration. Clear its loop count on replay.
-          if (action.loop === LoopPingPong && action.paused &&
-              action.clampWhenFinished && this.animationTimeScale > 0 &&
-              action.time === action.getClip().duration) {
+          // Restart a finished action (clamped at either end) so its previous
+          // loop count and clamped time do not carry over on replay. When
+          // reversing a one-shot or infinite loop from the end of the clip,
+          // keep the action at the clip duration so it plays backwards
+          // smoothly.
+          const effectiveTimeScale = mixer.timeScale * action.timeScale;
+          const isFinished = action.paused &&
+              (action.time === 0 || action.time === animationClip.duration);
+          if (isFinished && effectiveTimeScale !== 0) {
+            const loopCount = Math.max(
+                (action as AnimationAction & {_loopCount: number})._loopCount,
+                0);
+            const isAtEnd = action.time === animationClip.duration &&
+                !(action.loop === LoopPingPong && (loopCount & 1) === 1);
             action.reset();
+            if (effectiveTimeScale < 0 && isAtEnd &&
+                (loopMode === LoopOnce || repetitionCount === Infinity)) {
+              action.time = animationClip.duration;
+            }
           }
           action.paused = false;
           this.mixerPausedStates[i] = false;

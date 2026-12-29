@@ -210,6 +210,126 @@ suite('Animation', () => {
         expect(element.currentTime).to.equal(0);
       });
 
+      test(
+          'can replay a completed finite repeat animation for all repetitions',
+          () => {
+            const scene = element[$scene];
+            const duration = element.duration;
+            expect(duration).to.be.greaterThan(0);
+
+            element.play({repetitions: 2, pingpong: false});
+            scene.updateAnimation(duration * 1.2);
+            scene.updateAnimation(duration * 0.9);
+            expect(animationIsPlaying(element)).to.be.false;
+            expect(element.currentTime).to.be.closeTo(duration, 0.000001);
+
+            let loops = 0;
+            const onLoop = () => loops++;
+            element.addEventListener('loop', onLoop);
+            try {
+              element.play({repetitions: 2, pingpong: false});
+              scene.updateAnimation(duration * 1.2);
+              expect(animationIsPlaying(element)).to.be.true;
+              expect(loops).to.equal(1);
+              expect(element.currentTime)
+                  .to.be.closeTo(duration * 0.2, 0.000001);
+              scene.updateAnimation(duration * 0.9);
+              expect(animationIsPlaying(element)).to.be.false;
+            } finally {
+              element.removeEventListener('loop', onLoop);
+            }
+          });
+
+      test('can replay a completed reverse ping-pong animation', () => {
+        const scene = element[$scene];
+        const duration = element.duration;
+        expect(duration).to.be.greaterThan(0);
+
+        element.timeScale = -1;
+        try {
+          element.play({repetitions: 2, pingpong: true});
+          scene.updateAnimation(duration * 0.25);
+          scene.updateAnimation(duration);
+          scene.updateAnimation(duration);
+          expect(animationIsPlaying(element)).to.be.false;
+
+          // Replay in reverse.
+          element.play({repetitions: 2, pingpong: true});
+          scene.updateAnimation(duration * 0.25);
+          expect(animationIsPlaying(element)).to.be.true;
+          expect(element.currentTime).to.be.closeTo(duration * 0.75, 0.000001);
+          scene.updateAnimation(duration);
+          expect(animationIsPlaying(element)).to.be.true;
+          scene.updateAnimation(duration);
+          expect(animationIsPlaying(element)).to.be.false;
+
+          // Replay forward after a reverse completion.
+          element.timeScale = 1;
+          element.play({repetitions: 2, pingpong: true});
+          scene.updateAnimation(duration * 0.25);
+          expect(animationIsPlaying(element)).to.be.true;
+          expect(element.currentTime).to.be.closeTo(duration * 0.25, 0.000001);
+          scene.updateAnimation(duration);
+          expect(animationIsPlaying(element)).to.be.true;
+          expect(element.currentTime).to.be.closeTo(duration * 0.75, 0.000001);
+          scene.updateAnimation(duration);
+          expect(animationIsPlaying(element)).to.be.false;
+        } finally {
+          element.timeScale = 1;
+        }
+      });
+
+      test(
+          'reverses a completed one-shot animation when timeScale is negative',
+          () => {
+            const scene = element[$scene];
+            const duration = element.duration;
+            expect(duration).to.be.greaterThan(0);
+
+            element.play({repetitions: 1, pingpong: false});
+            scene.updateAnimation(duration * 1.1);
+            expect(animationIsPlaying(element)).to.be.false;
+            expect(element.currentTime).to.be.closeTo(duration, 0.000001);
+
+            element.timeScale = -1;
+            try {
+              element.play({repetitions: 1, pingpong: false});
+              scene.updateAnimation(duration * 0.25);
+              expect(animationIsPlaying(element)).to.be.true;
+              expect(element.currentTime)
+                  .to.be.closeTo(duration * 0.75, 0.000001);
+              scene.updateAnimation(duration);
+              expect(animationIsPlaying(element)).to.be.false;
+              expect(element.currentTime).to.equal(0);
+            } finally {
+              element.timeScale = 1;
+            }
+          });
+
+      test(
+          'can replay a completed ping-pong animation after seeking currentTime',
+          () => {
+            const scene = element[$scene];
+            const duration = element.duration;
+            expect(duration).to.be.greaterThan(0);
+
+            scene.updateAnimation(duration * 1.2);
+            scene.updateAnimation(duration * 0.9);
+            expect(animationIsPlaying(element)).to.be.false;
+
+            element.currentTime = duration * 0.25;
+            element.play({repetitions: 2, pingpong: true});
+            scene.updateAnimation(duration * 0.25);
+            expect(element.currentTime)
+                .to.be.closeTo(duration * 0.25, 0.000001);
+            scene.updateAnimation(duration);
+            expect(element.currentTime)
+                .to.be.closeTo(duration * 0.75, 0.000001);
+            scene.updateAnimation(duration);
+            expect(animationIsPlaying(element)).to.be.false;
+            expect(element.currentTime).to.equal(0);
+          });
+
       test.skip('plays forward, backward, and stops', async () => {
         await timePasses(element.duration * 0.8 * 1000);
         expect(animationIsPlaying(element), 'failed to start playing!')
