@@ -21,6 +21,7 @@ import {Hotspot, HotspotConfiguration} from '../three-components/Hotspot.js';
 import {Constructor} from '../utilities.js';
 
 const $hotspotMap = Symbol('hotspotMap');
+const $hotspotNodes = Symbol('hotspotNodes');
 const $mutationCallback = Symbol('mutationCallback');
 const $observer = Symbol('observer');
 const $addHotspot = Symbol('addHotspot');
@@ -58,17 +59,21 @@ export const AnnotationMixin = <T extends Constructor<ModelViewerElementBase>>(
     ModelViewerElement: T): Constructor<AnnotationInterface>&T => {
   class AnnotationModelViewerElement extends ModelViewerElement {
     private[$hotspotMap] = new Map<string, Hotspot>();
+    // The children that are counted above, so that none is counted twice.
+    private[$hotspotNodes] = new Set<Node>();
     private[$mutationCallback] = (mutations: Array<unknown>) => {
       mutations.forEach((mutation) => {
         // NOTE: Be wary that in ShadyDOM cases, the MutationRecord
         // only has addedNodes and removedNodes (and no other details).
         if (!(mutation instanceof MutationRecord) ||
             mutation.type === 'childList') {
-          (mutation as MutationRecord).addedNodes.forEach((node) => {
-            this[$addHotspot](node);
-          });
+          // Remove first, because a single mutation can replace a hotspot with
+          // one of the same name, which has its own position.
           (mutation as MutationRecord).removedNodes.forEach((node) => {
             this[$removeHotspot](node);
+          });
+          (mutation as MutationRecord).addedNodes.forEach((node) => {
+            this[$addHotspot](node);
           });
           this[$needsRender]();
         }
@@ -79,6 +84,13 @@ export const AnnotationMixin = <T extends Constructor<ModelViewerElementBase>>(
     connectedCallback() {
       super.connectedCallback();
 
+      // Children are not observed while disconnected, so some of them may be
+      // gone by now.
+      this[$hotspotNodes].forEach((node) => {
+        if (node.parentNode !== this) {
+          this[$removeHotspot](node);
+        }
+      });
       for (let i = 0; i < this.children.length; ++i) {
         this[$addHotspot](this.children[i]);
       }
@@ -245,9 +257,11 @@ export const AnnotationMixin = <T extends Constructor<ModelViewerElementBase>>(
 
     private[$addHotspot](node: Node) {
       if (!(node instanceof HTMLElement &&
-            node.slot.indexOf('hotspot') === 0)) {
+            node.slot.indexOf('hotspot') === 0) ||
+          this[$hotspotNodes].has(node)) {
         return;
       }
+      this[$hotspotNodes].add(node);
 
       let hotspot = this[$hotspotMap].get(node.slot);
 
@@ -280,7 +294,7 @@ export const AnnotationMixin = <T extends Constructor<ModelViewerElementBase>>(
     }
 
     private[$removeHotspot](node: Node) {
-      if (!(node instanceof HTMLElement)) {
+      if (!(node instanceof HTMLElement) || !this[$hotspotNodes].delete(node)) {
         return;
       }
 
