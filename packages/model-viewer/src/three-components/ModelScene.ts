@@ -418,12 +418,26 @@ export class ModelScene extends Scene {
     this.bakedShadows.clear();
 
     const {_models} = this;
+    this._models = [];
     for (const mod of _models) {
       if (mod != null) {
+        // Hotspots outlive their model. Move them back to the target, so that
+        // they can be attached to the next model once it has loaded.
+        for (const child of [...mod.children]) {
+          if (child instanceof Hotspot) {
+            this.updateHotspotAttachment(child);
+          }
+        }
         mod.removeFromParent();
       }
     }
-    this._models = [];
+    for (const child of this.target.children) {
+      if (child instanceof Hotspot) {
+        child.mesh = undefined;
+        child.tri = undefined;
+        child.bary = undefined;
+      }
+    }
 
     const gltfs = this._currentGLTFs;
     for (const gltf of gltfs) {
@@ -1583,9 +1597,12 @@ export class ModelScene extends Scene {
 
     if (hotspot.parent !== targetNode) {
       targetNode.add(hotspot);
-      hotspot.updatePosition(
-          hotspot.position.toArray().join(' ') +
-          'm');  // Force bounds sync to fresh parent
+      // Reparenting a CSS2DObject dispatches 'removed', which detaches
+      // hotspot.element from the DOM. Re-attach it immediately so slots stay
+      // assigned before the next updateHotspotsVisibility() pass.
+      if (hotspot.element.parentNode !== this.annotationRenderer.domElement) {
+        this.annotationRenderer.domElement.appendChild(hotspot.element);
+      }
       hotspot.updateMatrixWorld(true);
     }
   }
@@ -1595,7 +1612,9 @@ export class ModelScene extends Scene {
     // This happens automatically in render(), but we do it early so that
     // the slots appear in the shadow DOM and the elements get attached,
     // allowing us to dispatch events on them.
-    this.annotationRenderer.domElement.appendChild(hotspot.element);
+    if (hotspot.element.parentNode !== this.annotationRenderer.domElement) {
+      this.annotationRenderer.domElement.appendChild(hotspot.element);
+    }
     this.updateSurfaceHotspot(hotspot);
   }
 
@@ -1609,11 +1628,10 @@ export class ModelScene extends Scene {
    * Helper method to apply a function to all hotspots.
    */
   forHotspots(func: (hotspot: Hotspot) => void) {
-    const children = [...this.target.children];
-    for (let i = 0, l = children.length; i < l; i++) {
-      const hotspot = children[i];
-      if (hotspot instanceof Hotspot) {
-        func(hotspot);
+    const hotspots: Hotspot[] = [];
+    for (const child of this.target.children) {
+      if (child instanceof Hotspot) {
+        hotspots.push(child);
       }
     }
 
@@ -1621,14 +1639,16 @@ export class ModelScene extends Scene {
     // them
     for (const model of this._models) {
       if (model && model !== this.target) {
-        const extraChildren = [...model.children];
-        for (let i = 0, l = extraChildren.length; i < l; i++) {
-          const hotspot = extraChildren[i];
-          if (hotspot instanceof Hotspot) {
-            func(hotspot);
+        for (const child of model.children) {
+          if (child instanceof Hotspot) {
+            hotspots.push(child);
           }
         }
       }
+    }
+
+    for (const hotspot of hotspots) {
+      func(hotspot);
     }
   }
 

@@ -16,10 +16,12 @@
 import '../renderer-gate.js';
 
 import {expect} from 'chai';
+import {Object3D} from 'three';
 
 import {$scene} from '../../model-viewer-base.js';
 import {ModelViewerElement} from '../../model-viewer.js';
 import {CachingGLTFLoader} from '../../three-components/CachingGLTFLoader.js';
+import {Hotspot} from '../../three-components/Hotspot.js';
 import {timePasses, waitForEvent} from '../../utilities.js';
 import {assetPath} from '../helpers.js';
 
@@ -262,5 +264,130 @@ suite('ExtraModel', () => {
           // Assert the internal modelIndex was coerced
           expect(hotspotNode.modelIndex).to.equal(1);
         });
+
+    suite('after loading another model', () => {
+      let extra: HTMLElement;
+      let hotspot: HTMLElement;
+
+      const extraModel = (): Object3D => (element as any)[$scene]._models[1];
+
+      const attachedHotspots = (parent: Object3D) =>
+          parent.children.filter((child) => child instanceof Hotspot);
+
+      setup(async () => {
+        element.loading = 'eager';
+        element.src = CUBE_GLB_PATH;
+
+        extra = document.createElement('extra-model');
+        extra.setAttribute('src', CUBE_GLB_PATH);
+        element.appendChild(extra);
+
+        hotspot = document.createElement('button');
+        hotspot.slot = 'hotspot-test';
+        hotspot.setAttribute('data-model-index', '1');
+        hotspot.setAttribute('data-position', '1m 2m 3m');
+        element.appendChild(hotspot);
+
+        await waitForEvent(element, 'load');
+        expect(attachedHotspots(extraModel()).length).to.equal(1);
+      });
+
+      const expectAttachedTo = (parent: Object3D) => {
+        const hotspots = attachedHotspots(parent);
+        expect(hotspots.length).to.equal(1);
+        expect(hotspots[0].position.toArray()).to.eql([1, 2, 3]);
+      };
+
+      test('stays on the extra model when src changes', async () => {
+        const loadEvent = waitForEvent(element, 'load');
+        element.src = assetPath('models/cubes.gltf');
+        await loadEvent;
+
+        expectAttachedTo(extraModel());
+      });
+
+      test('moves to the new extra model when its src changes', async () => {
+        const loadEvent = waitForEvent(element, 'load');
+        extra.setAttribute('src', assetPath('models/cubes.gltf'));
+        await loadEvent;
+
+        expectAttachedTo(extraModel());
+      });
+
+      test('moves to the scene if the extra model is removed', async () => {
+        const loadEvent = waitForEvent(element, 'load');
+        element.removeChild(extra);
+        await loadEvent;
+
+        expectAttachedTo(element[$scene].target);
+        element.removeChild(hotspot);
+        await timePasses();
+        expect(attachedHotspots(element[$scene].target).length).to.equal(0);
+      });
+
+      test(
+          'keeps wrapper mounted and updates visibility attribute',
+          async () => {
+            hotspot.setAttribute('data-visibility-attribute', 'visible');
+
+            const scene = element[$scene];
+            const [hotspotNode] = attachedHotspots(extraModel());
+            expect(hotspotNode.element.parentNode)
+                .to.equal(scene.annotationRenderer.domElement);
+
+            // Force visibility update after reparenting via src change
+            const loadEvent = waitForEvent(element, 'load');
+            element.src = assetPath('models/cubes.gltf');
+            await loadEvent;
+
+            const [reattached] = attachedHotspots(extraModel());
+            expect(reattached.element.parentNode)
+                .to.equal(scene.annotationRenderer.domElement);
+
+            reattached.hide();
+            expect(hotspot.hasAttribute('data-visible')).to.be.false;
+            reattached.show();
+            expect(hotspot.hasAttribute('data-visible')).to.be.true;
+          });
+
+      test('forHotspots visits each hotspot once even when reparenting', () => {
+        const scene = element[$scene];
+        const [hotspotNode] = attachedHotspots(extraModel());
+        scene.target.add(hotspotNode);
+
+        let visits = 0;
+        scene.forHotspots((h) => {
+          visits++;
+          scene.updateHotspotAttachment(h);
+        });
+
+        expect(visits).to.equal(1);
+        expect(hotspotNode.parent).to.equal(extraModel());
+      });
+
+      test(
+          'clears stale surface mesh when extra model is removed', async () => {
+            const surfaceHotspot = document.createElement('button');
+            surfaceHotspot.slot = 'hotspot-surface';
+            surfaceHotspot.setAttribute('data-model-index', '1');
+            surfaceHotspot.setAttribute(
+                'data-surface', '0 0 10 11 12 0.3 0.3 0.4');
+            element.appendChild(surfaceHotspot);
+            await timePasses();
+
+            const [bound] =
+                attachedHotspots(extraModel()).filter((h) => h.surface != null);
+            expect(bound.mesh).to.be.ok;
+
+            const loadEvent = waitForEvent(element, 'load');
+            element.removeChild(extra);
+            await loadEvent;
+
+            expect(bound.parent).to.equal(element[$scene].target);
+            expect(bound.mesh).to.be.undefined;
+            expect(bound.tri).to.be.undefined;
+            expect(bound.bary).to.be.undefined;
+          });
+    });
   });
 });
