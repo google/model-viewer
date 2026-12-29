@@ -324,6 +324,70 @@ suite('ExtraModel', () => {
         await timePasses();
         expect(attachedHotspots(element[$scene].target).length).to.equal(0);
       });
+
+      test(
+          'keeps wrapper mounted and updates visibility attribute',
+          async () => {
+            hotspot.setAttribute('data-visibility-attribute', 'visible');
+
+            const scene = element[$scene];
+            const [hotspotNode] = attachedHotspots(extraModel());
+            expect(hotspotNode.element.parentNode)
+                .to.equal(scene.annotationRenderer.domElement);
+
+            // Force visibility update after reparenting via src change
+            const loadEvent = waitForEvent(element, 'load');
+            element.src = assetPath('models/cubes.gltf');
+            await loadEvent;
+
+            const [reattached] = attachedHotspots(extraModel());
+            expect(reattached.element.parentNode)
+                .to.equal(scene.annotationRenderer.domElement);
+
+            reattached.hide();
+            expect(hotspot.hasAttribute('data-visible')).to.be.false;
+            reattached.show();
+            expect(hotspot.hasAttribute('data-visible')).to.be.true;
+          });
+
+      test('forHotspots visits each hotspot once even when reparenting', () => {
+        const scene = element[$scene];
+        const [hotspotNode] = attachedHotspots(extraModel());
+        scene.target.add(hotspotNode);
+
+        let visits = 0;
+        scene.forHotspots((h) => {
+          visits++;
+          scene.updateHotspotAttachment(h);
+        });
+
+        expect(visits).to.equal(1);
+        expect(hotspotNode.parent).to.equal(extraModel());
+      });
+
+      test(
+          'clears stale surface mesh when extra model is removed', async () => {
+            const surfaceHotspot = document.createElement('button');
+            surfaceHotspot.slot = 'hotspot-surface';
+            surfaceHotspot.setAttribute('data-model-index', '1');
+            surfaceHotspot.setAttribute(
+                'data-surface', '0 0 10 11 12 0.3 0.3 0.4');
+            element.appendChild(surfaceHotspot);
+            await timePasses();
+
+            const [bound] =
+                attachedHotspots(extraModel()).filter((h) => h.surface != null);
+            expect(bound.mesh).to.be.ok;
+
+            const loadEvent = waitForEvent(element, 'load');
+            element.removeChild(extra);
+            await loadEvent;
+
+            expect(bound.parent).to.equal(element[$scene].target);
+            expect(bound.mesh).to.be.undefined;
+            expect(bound.tri).to.be.undefined;
+            expect(bound.bary).to.be.undefined;
+          });
     });
   });
 });
