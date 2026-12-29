@@ -30,6 +30,7 @@ import {assetPath, rafPasses} from '../helpers.js';
 
 const ASTRONAUT_GLB_PATH = assetPath('models/Astronaut.glb');
 const HORSE_GLB_PATH = assetPath('models/Horse.glb');
+const ROBOT_GLB_PATH = assetPath('models/RobotExpressive.glb');
 const CUBES_GLB_PATH = assetPath('models/cubes.gltf');  // has variants
 const MESH_PRIMITIVES_GLB_PATH =
     assetPath('models/MeshPrimitivesVariants.glb');   // has variants
@@ -216,6 +217,24 @@ suite('SceneGraph', () => {
             expect(dim.y).to.be.eq(2, 'y');
             expect(dim.z).to.be.eq(3, 'z');
           });
+
+      test('changing scale after a skinned model loads', async () => {
+        element.src = ROBOT_GLB_PATH;
+        await waitForEvent(element, 'load');
+        await rafPasses();
+        const {x, y, z} = element.getDimensions();
+
+        for (const scale of [1.5, 1]) {
+          element.scale = `${scale} ${scale} ${scale}`;
+          await element.updateComplete;
+
+          const dim = element.getDimensions();
+          expect(dim.x).to.be.closeTo(scale * x, 0.001, 'x');
+          expect(dim.y).to.be.closeTo(scale * y, 0.001, 'y');
+          expect(dim.z).to.be.closeTo(scale * z, 0.001, 'z');
+          await rafPasses();
+        }
+      });
 
       test('orientation is applied after scale', async () => {
         element.orientation = '90deg 90deg 90deg';
