@@ -1,0 +1,13 @@
+commit 8f6902802e1aab062c70fce79c213aa35a782c60
+Author: Prathamesh Patil <100022693+0xprathamesh@users.noreply.github.com>
+Date:   Wed Dec 30 02:59:12 2026 +0530
+
+    fix: restart completed ping-pong animations on replay (#5251)
+    
+    * fix: restart completed ping-pong animations on replay
+    
+    * fix: reset all finished animation modes on replay and preserve reverse start
+    
+    ---------
+    
+    Co-authored-by: Diego Teran <dteran@google.com>
