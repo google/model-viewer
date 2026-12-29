@@ -73,17 +73,16 @@ export default class GLTFExporterMaterialsVariantsExtension implements
     GLTFExporterPlugin {
   writer: GLTFWriter;
   name: string;
-  variantNames: string[];
+  private variantIndices = new Map<string, number>();
 
   constructor(writer: GLTFWriter) {
     this.writer = writer;
     this.name = 'KHR_materials_variants';
-    this.variantNames = [];
   }
 
   beforeParse(objects: Object3D|Object3D[]) {
-    // Find all variant names and store them to the table
-    const variantNameSet = new Set<string>();
+    // Primitive mappings must index the same name table written at the root.
+    this.variantIndices.clear();
 
     const addVariantNames = (o: Object3D) => {
       if (!compatibleObject(o)) {
@@ -95,8 +94,9 @@ export default class GLTFExporterMaterialsVariantsExtension implements
       for (const [variantName, variantData] of variantDataMap) {
         const variantMaterial = variantMaterials.get(variantData.index);
         // Ignore unloaded variant materials
-        if (variantMaterial && compatibleMaterial(variantMaterial.material)) {
-          variantNameSet.add(variantName);
+        if (variantMaterial && compatibleMaterial(variantMaterial.material) &&
+            !this.variantIndices.has(variantName)) {
+          this.variantIndices.set(variantName, this.variantIndices.size);
         }
       }
     };
@@ -108,8 +108,6 @@ export default class GLTFExporterMaterialsVariantsExtension implements
     } else {
       objects.traverse(addVariantNames);
     }
-    // We may want to sort?
-    variantNameSet.forEach(name => this.variantNames.push(name));
   }
 
   async writeMesh(mesh: Mesh, meshDef: any) {
@@ -124,16 +122,7 @@ export default class GLTFExporterMaterialsVariantsExtension implements
     const mappingTable =
         new Map<number, {material: number, variants: number[]}>();
 
-    // Removes gaps in the variant indices list (caused by deleting variants).
-    const reIndexedVariants = new Map<number, number>();
-    const variants = Array.from(variantDataMap.values()).sort((a, b) => {
-      return a.index - b.index;
-    });
-    for (const [i, variantData] of variants.entries()) {
-      reIndexedVariants.set(variantData.index, i);
-    }
-
-    for (const variantData of variantDataMap.values()) {
+    for (const [variantName, variantData] of variantDataMap) {
       const variantInstance = variantMaterials.get(variantData.index);
       if (!variantInstance || !compatibleMaterial(variantInstance.material)) {
         continue;
@@ -146,7 +135,7 @@ export default class GLTFExporterMaterialsVariantsExtension implements
             materialIndex, {material: materialIndex, variants: []});
       }
       mappingTable.get(materialIndex)!.variants.push(
-          reIndexedVariants.get(variantData.index)!);
+          this.variantIndices.get(variantName)!);
     }
 
     const mappingsDef =
@@ -174,16 +163,14 @@ export default class GLTFExporterMaterialsVariantsExtension implements
   }
 
   afterParse() {
-    if (this.variantNames.length === 0) {
+    if (this.variantIndices.size === 0) {
       return;
     }
 
     const root = this.writer.json;
     root.extensions = root.extensions || {};
 
-    const variantsDef = this.variantNames.map(n => {
-      return {name: n};
-    });
+    const variantsDef = Array.from(this.variantIndices.keys(), name => ({name}));
     root.extensions[this.name] = {variants: variantsDef};
     this.writer.extensionsUsed[this.name] = true;
   }

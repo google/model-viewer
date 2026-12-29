@@ -426,6 +426,25 @@ suite('SceneGraph', () => {
                 .equal('purple');
           });
 
+      test(
+          'keeps material mappings when exporting a renamed variant',
+          async () => {
+            element.model!.updateVariantName('Purple Yellow', 'Renamed');
+            const exported = await element.exportScene({binary: true});
+            const url = URL.createObjectURL(exported);
+            try {
+              element.src = url;
+              await waitForEvent(element, 'load');
+              element.variantName = 'Renamed';
+              await waitForEvent(element, 'variant-applied');
+              const active = element.model!.materials.filter(m => m.isActive);
+              expect(active.map(m => m.name))
+                  .to.have.members(['purple', 'yellow']);
+            } finally {
+              URL.revokeObjectURL(url);
+            }
+          });
+
       test('exports and re-imports the model with variants', async () => {
         const exported = await element.exportScene({binary: true});
         const url = URL.createObjectURL(exported);
