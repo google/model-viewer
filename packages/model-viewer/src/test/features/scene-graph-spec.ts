@@ -202,6 +202,23 @@ suite('SceneGraph', () => {
     document.body.removeChild(element);
   });
 
+  test('can be rescaled when AR renderer is unavailable', async () => {
+    element.src = CUBE_GLB_PATH;
+    await waitForEvent(element, 'load');
+
+    const renderer = element[$renderer];
+    const {arRenderer} = renderer;
+    renderer.arRenderer = null as any;
+    try {
+      element.scale = '1 2 3';
+      await (element as any).updated(new Map([['scale', '1 1 1']]));
+    } finally {
+      renderer.arRenderer = arRenderer;
+    }
+
+    expect(element.getDimensions().y).to.be.eq(2);
+  });
+
   suite('scene export', () => {
     suite('transformations', () => {
       test(

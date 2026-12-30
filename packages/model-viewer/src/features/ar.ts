@@ -81,7 +81,7 @@ const $onARButtonContainerClick = Symbol('onARButtonContainerClick');
 const $onARStatus = Symbol('onARStatus');
 const $onARTracking = Symbol('onARTracking');
 const $onARTap = Symbol('onARTap');
-const $selectARMode = Symbol('selectARMode');
+export const $selectARMode = Symbol('selectARMode');
 const $triggerLoad = Symbol('triggerLoad');
 
 const USDZ_TEXTURE_SLOTS = [
@@ -290,7 +290,7 @@ configuration or device capabilities');
         if (this.src != null) {
           for (const value of this[$arModes]) {
             if (value === 'webxr' && IS_WEBXR_AR_CANDIDATE && !isWebXRBlocked &&
-                await this[$renderer].arRenderer.supportsPresentation()) {
+                await this[$renderer].arRenderer?.supportsPresentation()) {
               arMode = ARMode.WEBXR;
               break;
             }

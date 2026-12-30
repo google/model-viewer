@@ -20,8 +20,8 @@ import {Mesh, MeshStandardMaterial, Texture} from 'three';
 import {strFromU8, unzipSync} from 'three/examples/jsm/libs/fflate.module.js';
 
 import {IS_ANDROID, IS_IOS} from '../../constants.js';
-import {$openIOSARQuickLook, $openSceneViewer} from '../../features/ar.js';
-import {$progressTracker, $scene} from '../../model-viewer-base.js';
+import {$openIOSARQuickLook, $openSceneViewer, $selectARMode} from '../../features/ar.js';
+import {$progressTracker, $renderer, $scene} from '../../model-viewer-base.js';
 import {ModelViewerElement} from '../../model-viewer.js';
 import {waitForEvent} from '../../utilities.js';
 import {assetPath, rafPasses, spy} from '../helpers.js';
@@ -473,6 +473,20 @@ suite('AR', () => {
           const meanChannelError = rgbErrorSum / (semiCount * 3);
           expect(meanChannelError).to.be.lessThan(10);
         });
+  });
+
+  test('does not throw when AR renderer is unavailable', async () => {
+    const renderer = element[$renderer];
+    const {arRenderer} = renderer;
+    renderer.arRenderer = null as any;
+    try {
+      element.src = assetPath('models/cube.gltf');
+      element.ar = true;
+      await element.updateComplete;
+      await (element as any)[$selectARMode]();
+    } finally {
+      renderer.arRenderer = arRenderer;
+    }
   });
 
   suite('shows the AR button', () => {
