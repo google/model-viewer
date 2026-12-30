@@ -377,6 +377,39 @@ suite('Animation', () => {
       });
     });
 
+    suite('when timeScale is set', () => {
+      const playOneSecond = () => {
+        element.play();
+        element.currentTime = 0;
+        element[$scene].updateAnimation(1);
+      };
+
+      test('keeps the speed when the model changes', async () => {
+        element.timeScale = 0.5;
+
+        const load = waitForEvent(element, 'load');
+        element.src = ANIMATED_GLB_DUPLICATE_ANIMATION_NAMES_PATH;
+        await load;
+
+        expect(element.timeScale).to.be.equal(0.5);
+        playOneSecond();
+        expect(element.currentTime).to.be.closeTo(0.5, 1e-6);
+      });
+
+      test('keeps a speed that is set before the model loads', async () => {
+        document.body.removeChild(element);
+        element = new ModelViewerElement();
+        element.timeScale = 0.5;
+        element.src = ANIMATED_GLB_PATH;
+        document.body.insertBefore(element, document.body.firstChild);
+        await waitForEvent(element, 'poster-dismissed');
+
+        expect(element.timeScale).to.be.equal(0.5);
+        playOneSecond();
+        expect(element.currentTime).to.be.closeTo(0.5, 1e-6);
+      });
+    });
+
     suite('when a finished appended animation is appended again', () => {
       const name = 'Wave';
 

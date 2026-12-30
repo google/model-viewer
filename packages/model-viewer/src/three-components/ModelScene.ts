@@ -120,6 +120,9 @@ export class ModelScene extends Scene {
   private boundsAndShadowDirty = false;
   private mixers: AnimationMixer[] = [];
   private mixerPausedStates: boolean[] = [];
+  // Kept here so it can be re-applied to the mixers that are recreated on every
+  // setSource().
+  private mixerTimeScale = 1;
   // Mixer event subscriptions are kept so they can be re-applied to the mixers
   // that are recreated on every setSource() (one per loaded glTF).
   private mixerEventSubscriptions: Array<{
@@ -893,13 +896,14 @@ export class ModelScene extends Scene {
   }
 
   set animationTimeScale(value: number) {
+    this.mixerTimeScale = value;
     for (const mixer of this.mixers) {
       mixer.timeScale = value;
     }
   }
 
   get animationTimeScale(): number {
-    return this.mixers.length > 0 ? this.mixers[0].timeScale : 1;
+    return this.mixerTimeScale;
   }
 
   get duration(): number {
@@ -1377,11 +1381,12 @@ export class ModelScene extends Scene {
     }
   }
 
-  // Creates an AnimationMixer with the currently subscribed events already
-  // attached, so events (e.g. 'finished', 'loop') keep firing after a new
-  // model is loaded.
+  // Creates an AnimationMixer with the current time scale and the currently
+  // subscribed events already attached, so the speed is kept and events (e.g.
+  // 'finished', 'loop') keep firing after a new model is loaded.
   private createMixer(root: Object3D): AnimationMixer {
     const mixer = new AnimationMixer(root);
+    mixer.timeScale = this.mixerTimeScale;
     for (const {event, callback} of this.mixerEventSubscriptions) {
       mixer.addEventListener(event, callback);
     }
