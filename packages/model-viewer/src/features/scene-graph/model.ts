@@ -20,7 +20,7 @@ import {GLTF, GLTFElement} from '../../three-components/gltf-instance/gltf-2.0.j
 
 import {Model as ModelInterface} from './api.js';
 import {$finalMaterials, $setActive, $variantIndices, Material} from './material.js';
-import {Node, PrimitiveNode} from './nodes/primitive-node.js';
+import {nextVariantIndex, Node, PrimitiveNode} from './nodes/primitive-node.js';
 import {$correlatedObjects, OnUpdate} from './three-dom-element.js';
 
 
@@ -343,7 +343,7 @@ export class Model implements ModelInterface {
       // Adds the name if it's not already in the list.
       this[$variantData].set(
           variantName,
-          {name: variantName, index: this[$variantData].size} as VariantData);
+          {name: variantName, index: nextVariantIndex(this[$variantData])});
     } else {
       console.warn(`Variant '${variantName}'' already exists`);
     }
