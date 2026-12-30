@@ -17,7 +17,7 @@ import '../renderer-gate.js';
 
 import {expect} from 'chai';
 
-import {$scene} from '../../model-viewer-base.js';
+import {$scene, $tick} from '../../model-viewer-base.js';
 import {ModelViewerElement} from '../../model-viewer.js';
 import {timePasses, waitForEvent} from '../../utilities.js';
 import {assetPath} from '../helpers.js';
@@ -442,6 +442,61 @@ suite('Animation', () => {
 
         expect(finished, 'the reverse run started at 0').to.be.false;
       });
+    });
+
+    suite('when the animation has finished', () => {
+      const playJumpToEnd = async () => {
+        element.animationName = 'Jump';
+        await element.updateComplete;
+        element.play({repetitions: 1, pingpong: false});
+        const finished = waitForEvent(element, 'finished');
+        element[$scene].updateAnimation(element.duration);
+        await finished;
+      };
+
+      const expectDanceToStart = async () => {
+        element.animationName = 'Dance';
+        await element.updateComplete;
+        expect(animationIsPlaying(element, 'Dance')).to.be.true;
+
+        const time = element.currentTime;
+        element[$tick](0, 100);
+        expect(element.currentTime).to.be.closeTo(time + 0.1, 1e-6);
+      };
+
+      test('starts a new animationName', async () => {
+        await playJumpToEnd();
+        await expectDanceToStart();
+      });
+
+      test('starts a new animationName with autoplay', async () => {
+        element.autoplay = true;
+        await playJumpToEnd();
+        await expectDanceToStart();
+      });
+
+      test('does not start a new animationName after pause()', async () => {
+        await playJumpToEnd();
+        element.pause();
+        element.animationName = 'Dance';
+        await element.updateComplete;
+        expect(element.paused).to.be.true;
+      });
+
+      test(
+          'completes a crossfade that is longer than the animation',
+          async () => {
+            element.animationName = 'Dance';
+            element.animationCrossfadeDuration = 2000;
+            await element.updateComplete;
+            element.play();
+            await playJumpToEnd();
+
+            const jump = (element[$scene] as any).currentAnimationActions[0];
+            expect(jump.getEffectiveWeight()).to.be.lessThan(1);
+            element[$tick](0, 2000);
+            expect(jump.getEffectiveWeight()).to.be.equal(1);
+          });
     });
 
     suite('when configured to autoplay', () => {

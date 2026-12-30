@@ -16,7 +16,7 @@
 import '../renderer-gate.js';
 
 import {expect} from 'chai';
-import {AnimationClip, LoopRepeat, Matrix4, Mesh, NumberKeyframeTrack, SphereGeometry, Vector3} from 'three';
+import {AnimationClip, LoopOnce, LoopRepeat, Matrix4, Mesh, NumberKeyframeTrack, SphereGeometry, Vector3} from 'three';
 
 import {$scene} from '../../model-viewer-base.js';
 import {ModelViewerElement} from '../../model-viewer.js';
@@ -140,6 +140,55 @@ suite('ModelScene', () => {
             gltf.animations.pop();
           }
         });
+
+    // In this model, Run takes 0.7 seconds and Idle takes 2 seconds.
+    suite('when an animation finishes', () => {
+      let finishedEvents: number;
+
+      const onFinished = () => finishedEvents++;
+
+      setup(() => {
+        finishedEvents = 0;
+        element.addEventListener('finished', onFinished);
+        scene.playAnimation('Run', 0, LoopOnce, 1);
+        scene.updateAnimation(0.5);
+        expect(element.paused).to.be.false;
+      });
+
+      teardown(() => {
+        element.removeEventListener('finished', onFinished);
+      });
+
+      test('is paused from the finished event on', () => {
+        let pausedInEvent = false;
+        element.addEventListener(
+            'finished', () => pausedInEvent = element.paused, {once: true});
+        scene.updateAnimation(0.5);
+
+        expect(finishedEvents).to.be.equal(1);
+        expect(pausedInEvent).to.be.true;
+        expect(element.paused).to.be.true;
+      });
+
+      test('is not paused while the animation that replaced it plays', () => {
+        scene.playAnimation('Idle', 1);
+        scene.updateAnimation(0.5);
+
+        expect(finishedEvents).to.be.equal(1);
+        expect(element.paused).to.be.false;
+      });
+
+      test('is not paused until the appended animation finishes', () => {
+        scene.appendAnimation('Idle', LoopOnce, 1);
+        scene.updateAnimation(0.5);
+        expect(finishedEvents).to.be.equal(1);
+        expect(element.paused).to.be.false;
+
+        scene.updateAnimation(2);
+        expect(finishedEvents).to.be.equal(2);
+        expect(element.paused).to.be.true;
+      });
+    });
 
     test(
         'seeking a paused animation respects timeScale at the clip duration',

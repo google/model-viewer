@@ -981,7 +981,7 @@ export class ModelScene extends Scene {
 
         this.currentAnimationActions[i] = action;
 
-        if (this.element.paused) {
+        if (this.isAllAnimationsPaused()) {
           mixer.stopAllAction();
           this.mixerPausedStates[i] = true;
         } else {
@@ -1340,6 +1340,15 @@ export class ModelScene extends Scene {
 
   isAllAnimationsPaused(): boolean {
     return this.mixerPausedStates.every(paused => paused);
+  }
+
+  // True when no animation is left to play. The mixers are not paused then, so
+  // that a fade can complete and a new animation can start.
+  isAllAnimationsFinished(): boolean {
+    return this.appendedAnimations.length === 0 &&
+        this.currentAnimationActions.every(
+            (action, i) =>
+                action == null || action.paused || this.mixerPausedStates[i]);
   }
 
   pauseAnimation(modelIndex: number|null = null) {
@@ -1705,7 +1714,7 @@ export class ModelScene extends Scene {
    * Update positions of surface hotspots to follow model animation.
    */
   animateSurfaceHotspots() {
-    if (this.element.paused) {
+    if (this.isAllAnimationsPaused()) {
       return;
     }
     this.forHotspots((hotspot) => {

@@ -24,6 +24,7 @@ import {timePasses, waitForEvent} from '../../utilities.js';
 import {assetPath} from '../helpers.js';
 
 const CUBE_GLB_PATH = assetPath('models/cube.gltf');
+const HORSE_GLB_PATH = assetPath('models/Horse.glb');
 
 suite('ExtraModel', () => {
   let element: ModelViewerElement;
@@ -55,6 +56,23 @@ suite('ExtraModel', () => {
       const scene = (element as any)[$scene];
       expect(scene).to.be.ok;
       expect(scene._models.length).to.equal(2);
+    });
+
+    test('is paused when the only animated model has finished', async () => {
+      element.loading = 'eager';
+      element.src = HORSE_GLB_PATH;
+
+      const extra = document.createElement('extra-model');
+      extra.setAttribute('src', CUBE_GLB_PATH);
+      element.appendChild(extra);
+
+      await waitForEvent(element, 'load');
+
+      element.play({repetitions: 1, pingpong: false});
+      expect(element.paused).to.be.false;
+
+      element[$scene].updateAnimation(element.duration + 1);
+      expect(element.paused).to.be.true;
     });
 
     test('removes extra-model and updates the scene', async () => {

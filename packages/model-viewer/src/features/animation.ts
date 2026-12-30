@@ -157,7 +157,8 @@ export const AnimationMixin = <T extends Constructor<ModelViewerElementBase>>(
     }
 
     get paused(): boolean {
-      return this[$scene].isAllAnimationsPaused();
+      return this[$scene].isAllAnimationsPaused() ||
+          this[$scene].isAllAnimationsFinished();
     }
 
     get currentTime(): number {
@@ -182,7 +183,7 @@ export const AnimationMixin = <T extends Constructor<ModelViewerElementBase>>(
     }
 
     pause(options?: {modelIndex?: number}) {
-      if (options?.modelIndex == null && this.paused) {
+      if (options?.modelIndex == null && this[$scene].isAllAnimationsPaused()) {
         return;
       }
 
@@ -243,7 +244,7 @@ export const AnimationMixin = <T extends Constructor<ModelViewerElementBase>>(
     [$tick](_time: number, delta: number) {
       super[$tick](_time, delta);
 
-      if (this.paused ||
+      if (this[$scene].isAllAnimationsPaused() ||
           (!this[$getModelIsVisible]() && !this[$renderer].isPresenting)) {
         return;
       }

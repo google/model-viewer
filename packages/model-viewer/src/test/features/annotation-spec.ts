@@ -321,6 +321,35 @@ suite('Annotation', () => {
       expect(wrapper.classList.contains('hide')).to.be.true;
     });
 
+    test('moves surface hotspots to the last animation pose', async () => {
+      element.src = assetPath('models/soldier.glb');
+      await waitForEvent(element, 'load');
+      await rafPasses();
+
+      const name = 'hotspot-1';
+      const surface = element.surfaceFromPoint(
+          rect.width / 2 + rect.x, rect.height / 2 + rect.y)!;
+      expect(surface).to.be.ok;
+      const hotspot = document.createElement('div');
+      hotspot.setAttribute('slot', name);
+      hotspot.setAttribute('data-surface', surface);
+      element.appendChild(hotspot);
+
+      // Fast, so that the last frame moves the surface by a clear distance.
+      element.timeScale = 10;
+      const finished = waitForEvent(element, 'finished');
+      element.play({repetitions: 1, pingpong: false});
+      await finished;
+      await rafPasses();
+      await rafPasses();
+      const {position} = element.queryHotspot(name)!;
+
+      element.updateHotspot({name, surface});
+      const updated = element[$scene].target.children.find(
+          child => child instanceof Hotspot)!;
+      closeToVector3(position, updated.position);
+    });
+
     test(
         'positions hotspots identically under dir=rtl and dir=ltr',
         async () => {
