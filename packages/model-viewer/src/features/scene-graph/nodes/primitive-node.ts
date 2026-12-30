@@ -34,6 +34,14 @@ function getFinalMaterialKey(geometry: BufferGeometry): number {
       (attributes.normal == null ? FLAT_SHADING : 0);
 }
 
+export function nextVariantIndex(variants: Map<string, VariantData>): number {
+  let index = 0;
+  for (const variant of variants.values()) {
+    index = Math.max(index, variant.index + 1);
+  }
+  return index;
+}
+
 // Defines the base level node methods and data.
 export class Node {
   name: string = '';
@@ -251,7 +259,8 @@ export class PrimitiveNode extends Node {
     // Adds the variant to the model variants if needed.
     if (!this.modelVariants.has(variantName)) {
       this.modelVariants.set(
-          variantName, {name: variantName, index: this.modelVariants.size});
+          variantName,
+          {name: variantName, index: nextVariantIndex(this.modelVariants)});
     }
     const modelVariantData = this.modelVariants.get(variantName)!;
     const variantIndex = modelVariantData.index;

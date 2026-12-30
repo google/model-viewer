@@ -306,6 +306,22 @@ suite('scene-graph/model', () => {
               }
             });
 
+        test('keeps variants distinct after deletion', async () => {
+          await loadModel(CUBES_GLTF_PATH);
+          model.deleteVariant('Purple Yellow');
+          const green = model.createMaterialInstanceForVariant(
+              0, 'green', 'Green Yellow', false)!;
+
+          element.variantName = 'Green Yellow';
+          await waitForEvent(element, 'variant-applied');
+          expect(green.isActive).to.be.true;
+
+          element.variantName = 'Yellow Red';
+          await waitForEvent(element, 'variant-applied');
+          expect(green.isActive).to.be.false;
+          expect(model.getMaterialByName('red')!.isActive).to.be.true;
+        });
+
         test('hasVariant() positive and negative test', async () => {
           await loadModel(CUBES_GLTF_PATH);
 
