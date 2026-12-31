@@ -18,6 +18,8 @@
 import '../shared/expandable_content/expandable_tab.js';
 import '../shared/dropdown/dropdown.js';
 import '../shared/checkbox/checkbox.js';
+import '../shared/section_row/section_row.js';
+import '../shared/slider_with_input/slider_with_input.js';
 import '@polymer/paper-item';
 
 import {html} from 'lit';
@@ -30,7 +32,6 @@ import {ConnectedLitElement} from '../connected_lit_element/connected_lit_elemen
 import {getModelViewer, getUpdatedModelViewer, isLoaded} from '../model_viewer_preview/reducer.js';
 import {CheckboxElement} from '../shared/checkbox/checkbox.js';
 import {Dropdown} from '../shared/dropdown/dropdown.js';
-import {SectionRow} from '../shared/section_row/section_row.js';
 import {SliderWithInputElement} from '../shared/slider_with_input/slider_with_input.js';
 
 /**
@@ -40,11 +41,11 @@ import {SliderWithInputElement} from '../shared/slider_with_input/slider_with_in
 export class AnimationControls extends ConnectedLitElement {
   @query('me-checkbox#animation-autoplay') autoplayCheckbox!: CheckboxElement;
   @query('me-slider-with-input#scrubber') scrubber!: SliderWithInputElement;
-  @query('me-section-row#time') timeElement!: SectionRow;
   @state() animationNames: string[] = [];
   @state() selectedAnimation: string|undefined = undefined;
   @state() autoplay = false;
   @state() clipLength = 0;
+  private animationFrameId: number|null = null;
 
   stateChanged(state: State) {
     const config = getConfig(state);
@@ -118,14 +119,56 @@ export class AnimationControls extends ConnectedLitElement {
 
   onScrub() {
     const time = this.scrubber.value;
-    getModelViewer().currentTime = time;
+    const modelViewer = getModelViewer();
+
+    if (this.autoplay) {
+      modelViewer.pause();
+      reduxStore.dispatch(dispatchAutoplayEnabled(false));
+    }
+
+    modelViewer.currentTime = time;
   }
 
   async updateScrubber() {
     const modelViewer = await getUpdatedModelViewer();
+
+    if (!this.isConnected) {
+      return;
+    }
+
     this.clipLength = Math.floor(modelViewer.duration * 100) / 100;
-    this.scrubber.value = modelViewer.currentTime;
-    this.timeElement.style.display = this.autoplay ? 'none' : '';
+
+    if (this.animationFrameId !== null) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
+
+    const update = () => {
+      this.animationFrameId = null;
+
+      if (!this.isConnected || !isLoaded(this.storeState)) {
+        return;
+      }
+
+      if (!this.scrubber.input?.matches(':focus')) {
+        this.scrubber.value = Math.floor(modelViewer.currentTime * 100) / 100;
+      }
+
+      if (this.autoplay && this.animationNames.length > 0) {
+        this.animationFrameId = requestAnimationFrame(update);
+      }
+    };
+
+    update();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback?.();
+
+    if (this.animationFrameId !== null) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
   }
 }
 
