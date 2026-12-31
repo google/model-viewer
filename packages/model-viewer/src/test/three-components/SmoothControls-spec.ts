@@ -263,6 +263,33 @@ suite('SmoothControls', () => {
       });
 
       suite('interaction', () => {
+        test('accepts a new drag after disabling controls mid-pinch', async () => {
+          const touch = (type: string, pointerId: number, clientX: number) =>
+              element.dispatchEvent(new PointerEvent(
+                  type, {pointerId, pointerType: 'touch', clientX}));
+
+          touch('pointerdown', 1, 10);
+          touch('pointerdown', 2, 50);
+          modelViewer.cameraControls = false;
+          await modelViewer.updateComplete;
+          touch('pointerup', 1, 10);
+          touch('pointerup', 2, 50);
+
+          const scroll = new Event('touchmove', {cancelable: true});
+          element.dispatchEvent(scroll);
+          expect(scroll.defaultPrevented).to.be.false;
+
+          modelViewer.cameraControls = true;
+          await modelViewer.updateComplete;
+          controls.jumpToGoal();
+          const theta = controls.getCameraSpherical().theta;
+          touch('pointerdown', 3, 10);
+          touch('pointermove', 3, 40);
+          touch('pointerup', 3, 40);
+          settleControls(controls);
+          expect(controls.getCameraSpherical().theta).to.not.equal(theta);
+        });
+
         test('orbits when pointing, even while blurred', () => {
           const originalPhi = controls.getCameraSpherical().phi;
 
