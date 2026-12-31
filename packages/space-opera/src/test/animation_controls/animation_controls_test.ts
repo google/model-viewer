@@ -109,4 +109,27 @@ suite('animation controls test', () => {
     expect(animationNameSelector.selectedItem.getAttribute('value'))
         .to.be.equal('Idle');
   });
+
+  test('keeps the time slider visible during playback', async () => {
+    reduxStore.dispatch(dispatchAutoplayEnabled(true));
+    await animationControls.updateComplete;
+    await animationControls.updateScrubber();
+
+    const timeRow = animationControls.shadowRoot!.querySelector('#time')!;
+
+    expect(getComputedStyle(timeRow).display).to.not.equal('none');
+  });
+
+  test('pauses playback and seeks when scrubbing', async () => {
+    reduxStore.dispatch(dispatchAutoplayEnabled(true));
+    await animationControls.updateComplete;
+    await animationControls.updateScrubber();
+
+    animationControls.scrubber.clickTo(1);
+    await animationControls.updateComplete;
+
+    expect(getConfig(reduxStore.getState()).autoplay).to.equal(false);
+    expect(preview.modelViewer.paused).to.equal(true);
+    expect(preview.modelViewer.currentTime).to.be.closeTo(1, 0.01);
+  });
 });
