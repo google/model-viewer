@@ -346,8 +346,8 @@
                   target="_blank" rel="noopener">the Meshopt compression extension</a>.
               </h4>
               <h4>
-                In order to load such models, an auxiliary decoder is
-                required, and is not enabled by default.
+                The decoder is bundled with &lt;model-viewer&gt; and enabled by
+                default.
               </h4>
             </div>
             <example-snippet stamp-to="meshoptSupport" highlight-as="html">
@@ -358,23 +358,6 @@
                 </model-viewer>
               </template>
             </example-snippet>
-            <p>
-              Enable support for Meshopt compression by providing
-              <code>meshoptDecoderLocation</code>:
-            </p>
-            <example-snippet inert-script highlight-as="html">
-              <template>
-                <script>
-                  self.ModelViewerElement = self.ModelViewerElement || {};
-                  self.ModelViewerElement.meshoptDecoderLocation = 'https://cdn.jsdelivr.net/npm/meshoptimizer/meshopt_decoder.js';
-                </script>
-              </template>
-            </example-snippet>
-            <p>
-              When customizing the decoder location, you must make sure that
-              the configuration is set <strong>before</strong> the first &lt;model-viewer&gt;
-              element is created on the page.
-            </p>
           </div>
         </div>
       </div>
@@ -710,12 +693,6 @@
 
   <!-- Documentation-specific dependencies: -->
   <script type="module" src="../built/dependencies.js">
-  </script>
-
-  <!-- Enables Meshopt decoder. -->
-  <script>
-    self.ModelViewerElement = self.ModelViewerElement || {};
-    self.ModelViewerElement.meshoptDecoderLocation = 'https://cdn.jsdelivr.net/npm/meshoptimizer/meshopt_decoder.js';
   </script>
 
   <!-- Loads <model-viewer> on modern browsers: -->

@@ -162,6 +162,7 @@ export class CachingGLTFLoader<T extends GLTFInstanceConstructor =
     this[$GLTFInstance] = GLTFInstance;
     this[$loader].setDRACOLoader(dracoLoader);
     this[$loader].setKTX2Loader(ktx2Loader);
+    this[$loader].setMeshoptDecoder(MeshoptDecoder);
   }
 
   protected[$loader]: GLTFLoader = new GLTFLoader().register(
