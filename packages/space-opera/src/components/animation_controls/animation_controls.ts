@@ -163,7 +163,7 @@ export class AnimationControls extends ConnectedLitElement {
   }
 
   disconnectedCallback() {
-    super.disconnectedCallback();
+    super.disconnectedCallback?.();
 
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
