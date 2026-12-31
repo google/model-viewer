@@ -138,15 +138,23 @@ export const parseExpressions = (() => {
 const parseExpression = (() => {
   const IS_IDENT_RE = /^(--|[a-z\u0240-\uffff])/i;
   const IS_OPERATOR_RE = /^([*+/]|[-]\s)/i;
+  const POSITIVE_NUMBER_RE = /^\+(?:\d|\.\d)/;
   const IS_EXPRESSION_END_RE = /^[),]/;
   const FUNCTION_ARGUMENTS_FIRST_TOKEN = '(';
   const HEX_FIRST_TOKEN = '#';
 
-  return (inputString: string): ParseResult<ExpressionNode> => {
+  return (inputString: string, inFunction = false):
+             ParseResult<ExpressionNode> => {
     const terms: Array<ExpressionTerm> = [];
 
     while (inputString.length) {
+      // A space can start a signed tuple component (+1m +2m). Inside a
+      // function, preserve addition after an operand even in calc(1m +2m).
+      const startsComponent = !inFunction && /^\s/.test(inputString);
       inputString = inputString.trim();
+      const positiveNumber = POSITIVE_NUMBER_RE.test(inputString) &&
+          (startsComponent || terms.length === 0 ||
+           terms[terms.length - 1].type === 'operator');
 
       if (IS_EXPRESSION_END_RE.test(inputString)) {
         break;
@@ -173,7 +181,7 @@ const parseExpression = (() => {
         } else {
           terms.push(identNode);
         }
-      } else if (IS_OPERATOR_RE.test(inputString)) {
+      } else if (!positiveNumber && IS_OPERATOR_RE.test(inputString)) {
         // Operators are always a single character, so just pluck them out:
         terms.push({type: 'operator', value: inputString[0] as Operator});
         inputString = inputString.slice(1);
@@ -292,7 +300,7 @@ const parseFunctionArguments =
       inputString = inputString.slice(1).trim();
 
       while (inputString.length) {
-        const expressionParseResult = parseExpression(inputString);
+        const expressionParseResult = parseExpression(inputString, true);
         expressionNodes.push(expressionParseResult.nodes[0]);
         inputString = expressionParseResult.remainingInput.trim();
 

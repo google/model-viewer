@@ -16,7 +16,7 @@
 import {expect} from 'chai';
 
 import {CalcEvaluator, EnvEvaluator, OperatorEvaluator, PercentageEvaluator, SphericalIntrinsics, StyleEvaluator} from '../../styles/evaluators.js';
-import {numberNode} from '../../styles/parsers.js';
+import {numberNode, parseExpressions} from '../../styles/parsers.js';
 import {expressionNode, functionNode, identNode, operatorNode, spy} from '../helpers.js';
 
 suite('evaluators', () => {
@@ -243,6 +243,16 @@ suite('evaluators', () => {
             [expressionNode([numberNode(300, '%')])], intrinsics);
 
         expect(evaluator.evaluate()).to.be.eql([3, 1, 2]);
+      });
+
+      test('distinguishes explicit positive signs from addition', () => {
+        const evaluator = new StyleEvaluator(
+            parseExpressions('+1rad +.5rad calc(+2m + +5e1cm)'), intrinsics);
+        expect(evaluator.evaluate()).to.be.eql([1, 0.5, 2.5]);
+        const compact = new StyleEvaluator(
+            parseExpressions('calc(1rad+2rad) calc(2rad +3rad) calc(1m*+2)'),
+            intrinsics);
+        expect(compact.evaluate()).to.be.eql([3, 5, 2]);
       });
 
       test('evaluates spherical values from basic expressions', () => {
