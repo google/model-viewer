@@ -18,8 +18,8 @@ import '../renderer-gate.js';
 import {expect} from 'chai';
 import {Texture} from 'three';
 
-import {BASE_OPACITY} from '../../features/environment.js';
-import ModelViewerElementBase, {$scene} from '../../model-viewer-base.js';
+import {$updateEnvironment, BASE_OPACITY} from '../../features/environment.js';
+import ModelViewerElementBase, {$progressTracker, $renderer, $scene} from '../../model-viewer-base.js';
 import {ModelViewerElement} from '../../model-viewer.js';
 import {ModelScene} from '../../three-components/ModelScene.js';
 import {Renderer} from '../../three-components/Renderer.js';
@@ -54,6 +54,48 @@ suite('Environment', () => {
   });
 
   teardown(() => element.parentNode && element.parentNode.removeChild(element));
+
+  for (const outcome of ['resolves', 'rejects']) {
+    test(`keeps the latest environment when an older load ${outcome}`, async () => {
+      const utils = element[$renderer].textureUtils!;
+      const generate = utils.generateEnvironmentMapAndSkybox;
+      const viewer = element as ModelViewerElement & {
+        [$updateEnvironment](): Promise<void>;
+      };
+      let finish!: () => void;
+      const pending = new Promise<void>(resolve => finish = resolve);
+      const latest = new Texture();
+      let changes = 0;
+      element.addEventListener('environment-change', () => ++changes);
+
+      try {
+        utils.generateEnvironmentMapAndSkybox = async (_, url) => {
+          if (url === ALT_BG_IMAGE_URL) {
+            await pending;
+            if (outcome === 'rejects') {
+              throw new Error('Superseded environment failed to load');
+            }
+            return {environmentMap: new Texture(), skybox: null};
+          }
+          return {environmentMap: latest, skybox: latest};
+        };
+
+        element.environmentImage = ALT_BG_IMAGE_URL;
+        const first = viewer[$updateEnvironment]();
+        element.environmentImage = HDR_BG_IMAGE_URL;
+        await viewer[$updateEnvironment]();
+        finish();
+        await first;
+
+        expect(scene.environment).to.equal(latest);
+        expect(scene.background).to.equal(latest);
+        expect(changes).to.equal(1);
+        expect(element[$progressTracker].ongoingActivityCount).to.equal(0);
+      } finally {
+        utils.generateEnvironmentMapAndSkybox = generate;
+      }
+    });
+  }
 
   test('only generates an environment when in the render tree', async () => {
     let environmentChangeCount = 0;

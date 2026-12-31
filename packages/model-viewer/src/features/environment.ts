@@ -30,7 +30,7 @@ export type ToneMappingValue = 'auto'|'aces'|'agx'|'commerce'|'neutral'|
 export const $currentEnvironmentMap = Symbol('currentEnvironmentMap');
 export const $currentBackground = Symbol('currentBackground');
 export const $updateEnvironment = Symbol('updateEnvironment');
-const $cancelEnvironmentUpdate = Symbol('cancelEnvironmentUpdate');
+const $environmentUpdateId = Symbol('environmentUpdateId');
 
 export declare interface EnvironmentInterface {
   environmentImage: string|null;
@@ -68,7 +68,7 @@ export const EnvironmentMixin = <T extends Constructor<ModelViewerElementBase>>(
     protected[$currentEnvironmentMap]: Texture|null = null;
     protected[$currentBackground]: Texture|null = null;
 
-    private[$cancelEnvironmentUpdate]: ((...args: any[]) => any)|null = null;
+    private[$environmentUpdateId] = 0;
 
     updated(changedProperties: Map<string|number|symbol, unknown>) {
       super.updated(changedProperties);
@@ -120,13 +120,8 @@ export const EnvironmentMixin = <T extends Constructor<ModelViewerElementBase>>(
     }
 
     async[$updateEnvironment]() {
+      const updateId = ++this[$environmentUpdateId];
       const {skyboxImage, environmentImage} = this;
-
-      if (this[$cancelEnvironmentUpdate] != null) {
-        this[$cancelEnvironmentUpdate]!();
-        this[$cancelEnvironmentUpdate] = null;
-      }
-
       const {textureUtils} = this[$renderer];
 
       if (textureUtils == null) {
@@ -144,6 +139,10 @@ export const EnvironmentMixin = <T extends Constructor<ModelViewerElementBase>>(
                 (progress: number) => updateEnvProgress(clamp(progress, 0, 1)),
                 this.withCredentials);
 
+        if (updateId !== this[$environmentUpdateId]) {
+          return;
+        }
+
         if (this[$currentEnvironmentMap] !== environmentMap) {
           this[$currentEnvironmentMap] = environmentMap;
           this.dispatchEvent(new CustomEvent('environment-change'));
@@ -160,7 +159,8 @@ export const EnvironmentMixin = <T extends Constructor<ModelViewerElementBase>>(
         this[$scene].setEnvironmentAndSkybox(
             this[$currentEnvironmentMap], this[$currentBackground]);
       } catch (errorOrPromise) {
-        if (errorOrPromise instanceof Error) {
+        if (updateId === this[$environmentUpdateId] &&
+            errorOrPromise instanceof Error) {
           this[$scene].setEnvironmentAndSkybox(null, null);
           throw errorOrPromise;
         }
