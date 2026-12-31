@@ -16,10 +16,11 @@
 import '../../renderer-gate.js';
 
 import {expect} from 'chai';
-import {LinearSRGBColorSpace, SRGBColorSpace} from 'three';
+import {LinearSRGBColorSpace, SRGBColorSpace, VideoTexture} from 'three';
 
 import {$threeTexture} from '../../../features/scene-graph/image.js';
-import {TextureInfo} from '../../../features/scene-graph/texture-info.js';
+import {TextureInfo, TextureUsage} from '../../../features/scene-graph/texture-info.js';
+import {Texture} from '../../../features/scene-graph/texture.js';
 import {ModelViewerElement} from '../../../model-viewer.js';
 import {waitForEvent} from '../../../utilities.js';
 import {assetPath} from '../../helpers.js';
@@ -30,6 +31,47 @@ const TEXTURED_CUBE_GLB_PATH = assetPath(
     'models/glTF-Sample-Assets/Models/BoxTextured/glTF-Binary/BoxTextured.glb');
 
 suite('scene-graph/texture-info', () => {
+  test('only the current video drives texture updates after a swap', () => {
+    let updates = 0;
+    const slot = new TextureInfo(
+        () => ++updates, TextureUsage.Base, null, new Set());
+    const makeVideo = () => {
+      const video = document.createElement('video');
+      video.preload = 'none';
+      video.src = 'data:video/mp4,';
+      const texture = new Texture(() => {}, new VideoTexture(video));
+      const callbacks = new Map<number, VideoFrameRequestCallback>();
+      let id = 0;
+      video.requestVideoFrameCallback = callback => {
+        callbacks.set(++id, callback);
+        return id;
+      };
+      video.cancelVideoFrameCallback = handle => callbacks.delete(handle);
+      const frame = () => {
+        const pending = [...callbacks.values()];
+        callbacks.clear();
+        pending.forEach(callback => callback(0, {} as VideoFrameCallbackMetadata));
+      };
+      return {texture, frame};
+    };
+    const first = makeVideo();
+    const second = makeVideo();
+    slot.setTexture(first.texture);
+    slot.setTexture(second.texture);
+    slot.setTexture(second.texture);
+    updates = 0;
+    first.frame();
+    expect(updates).to.equal(0);
+    second.frame();
+    expect(updates).to.equal(1);
+    second.frame();
+    expect(updates).to.equal(2);
+    slot.setTexture(null);
+    updates = 0;
+    second.frame();
+    expect(updates).to.equal(0);
+  });
+
   suite('texture-info', () => {
     let element: ModelViewerElement;
     let emptyTextureInfo: TextureInfo;
