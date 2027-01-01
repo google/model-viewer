@@ -1511,7 +1511,9 @@ export class ModelScene extends Scene {
         raycaster.ray.direction.clone().multiplyScalar(-1);
     const uv = hit.uv ?? null;
     const modelIndex = this.getModelIndexFromHit(hit);
-    const targetModel = this.models[modelIndex] || this.target;
+    // Use the object that updateHotspotAttachment() attaches hotspots to, so
+    // that the result can be used as a hotspot's position and normal.
+    const targetModel = modelIndex > 0 ? this.models[modelIndex] : this.target;
     const worldToModel = new Matrix4().copy(targetModel.matrixWorld).invert();
 
     return {position, normal, uv, modelIndex, worldToModel};
