@@ -46,7 +46,9 @@ export class Damper {
       ): number {
     const nilSpeed = 0.0002 * this.naturalFrequency;
 
-    if (x == null || xNormalization === 0) {
+    if (!Number.isFinite(x) || !Number.isFinite(this.velocity) ||
+        xNormalization === 0) {
+      this.velocity = 0;
       return xGoal;
     }
     if (x === xGoal && this.velocity === 0) {
