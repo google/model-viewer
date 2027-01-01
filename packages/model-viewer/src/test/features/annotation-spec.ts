@@ -292,6 +292,28 @@ suite('Annotation', () => {
       }
     });
 
+    test('gets a hit result that matches hotspots when scaled', async () => {
+      element.scale = '1 1 2';
+      await rafPasses();
+      const hitResult = element.positionAndNormalFromPoint(
+          rect.width / 2 + rect.x, rect.height / 2 + rect.y);
+      expect(hitResult).to.be.ok;
+      const {position, normal} = hitResult!;
+      closeToVector3(position, new Vector3(0, 0, 1));
+      closeToVector3(normal, new Vector3(0, 0, 1));
+    });
+
+    test('gets a hit result that matches hotspots when oriented', async () => {
+      element.orientation = '0deg 0deg 90deg';
+      await rafPasses();
+      const hitResult = element.positionAndNormalFromPoint(
+          rect.width / 2 + rect.x, rect.height / 2 + rect.y);
+      expect(hitResult).to.be.ok;
+      const {position, normal} = hitResult!;
+      closeToVector3(position, new Vector3(0, 0, 0.5));
+      closeToVector3(normal, new Vector3(0, 0, 1));
+    });
+
     test('returns a surface that shows and hides appropriately', async () => {
       await rafPasses();
       const surface = element.surfaceFromPoint(
