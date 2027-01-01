@@ -451,6 +451,9 @@ export default class ModelViewerElementBase extends ReactiveElement {
 
     this[$clearModelTimeout] = self.setTimeout(() => {
       this[$scene].dispose();
+      // The model is gone, so it has to load again if we are re-attached.
+      this[$loaded] = false;
+      this[$loadedTime] = 0;
       this[$clearModelTimeout] = null;
     }, CLEAR_MODEL_TIMEOUT_MS);
   }

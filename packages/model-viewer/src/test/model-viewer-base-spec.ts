@@ -185,6 +185,23 @@ suite('ModelViewerElementBase', () => {
         await sourceLoads;
       });
 
+      test('loads its model again when re-attached after removal', async () => {
+        element.src = assetPath('models/cube.gltf');
+        await waitForEvent(element, 'load');
+
+        element.remove();
+        await until(() => element[$scene].currentGLTF == null);
+        expect(element.loaded).to.be.false;
+
+        const reloaded = waitForEvent(element, 'load');
+        document.body.insertBefore(element, document.body.firstChild);
+        await reloaded;
+
+        expect(element.loaded).to.be.true;
+        expect(element[$scene].currentGLTF).to.be.ok;
+        expect(element.modelIsVisible).to.be.true;
+      });
+
       suite('that changes before the model loads', () => {
         test('it loads the second value on microtask timing', async () => {
           element.src = assetPath('models/Astronaut.glb');
