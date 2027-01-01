@@ -27,7 +27,8 @@ import {waitForEvent} from '../../utilities.js';
 import {assetPath} from '../helpers.js';
 
 class MockXRFrame implements XRFrame {
-  constructor(public session: XRSession) {
+  constructor(
+      public session: XRSession, private camera = new PerspectiveCamera()) {
   }
 
   readonly predictedDisplayTime = 0;
@@ -57,10 +58,9 @@ class MockXRFrame implements XRFrame {
       orientation: {} as DOMPointReadOnly,
       inverse: {} as XRRigidTransform
     };
-    const camera = new PerspectiveCamera();
     const view: XRView = {
       eye: {} as XREye,
-      projectionMatrix: camera.projectionMatrix.elements as unknown as
+      projectionMatrix: this.camera.projectionMatrix.elements as unknown as
           Float32Array,
       transform: transform,
       requestViewportScale: (_scale: number|null) => {}
@@ -216,11 +216,13 @@ suite('ARRenderer', () => {
 
       oldXRRay = (window as any).XRRay;
       (window as any).XRRay = class MockXRRay implements XRRay {
-        readonly origin = new DOMPointReadOnly;
-        readonly direction = new DOMPointReadOnly;
+        readonly origin: DOMPointReadOnly;
+        readonly direction: DOMPointReadOnly;
         matrix = new Float32Array;
 
-        constructor(_origin: DOMPointInit, _direction: DOMPointInit) {
+        constructor(origin: DOMPointInit, direction: DOMPointInit) {
+          this.origin = DOMPointReadOnly.fromPoint(origin);
+          this.direction = DOMPointReadOnly.fromPoint(direction);
         }
       }
 
@@ -326,6 +328,93 @@ suite('ARRenderer', () => {
         expect(cameraToHit.cross(forwardProjection)).to.be.closeTo(0, epsilon);
         expect(cameraToHit.dot(forwardProjection)).to.be.lessThan(0);
         expect(modelScene.yaw).to.be.equal(yaw);
+      });
+    });
+
+    suite('initial hit test angle', () => {
+      const epsilon = 0.0001;
+      let capturedOptions: XRHitTestOptionsInit|null;
+      let requestCount: number;
+
+      setup(() => {
+        capturedOptions = null;
+        requestCount = 0;
+        const session = arRenderer.currentSession!;
+        const original = session.requestHitTestSource!.bind(session);
+        session.requestHitTestSource = (options: XRHitTestOptionsInit) => {
+          capturedOptions = options;
+          requestCount++;
+          return original(options);
+        };
+      });
+
+      test('uses default 20 degree angle when it fits inside FOV', () => {
+        const camera = new PerspectiveCamera(50, 1, 0.1, 2000);
+        arRenderer.onWebXRFrame(
+            0, new MockXRFrame(arRenderer.currentSession!, camera));
+
+        const expected = 20 * Math.PI / 180;
+        expect(capturedOptions).to.not.be.null;
+        expect(capturedOptions!.offsetRay!.direction.y)
+            .to.be.closeTo(-Math.sin(expected), epsilon);
+        expect(capturedOptions!.offsetRay!.direction.z)
+            .to.be.closeTo(-Math.cos(expected), epsilon);
+      });
+
+      test('clamps angle to stay within a narrow vertical FOV', () => {
+        const camera = new PerspectiveCamera(30, 1, 0.1, 2000);
+        arRenderer.onWebXRFrame(
+            0, new MockXRFrame(arRenderer.currentSession!, camera));
+
+        const expected = 15 * 0.9 * Math.PI / 180;
+        expect(capturedOptions).to.not.be.null;
+        expect(capturedOptions!.offsetRay!.direction.y)
+            .to.be.closeTo(-Math.sin(expected), epsilon);
+        expect(capturedOptions!.offsetRay!.direction.z)
+            .to.be.closeTo(-Math.cos(expected), epsilon);
+      });
+
+      test(
+          'clamps angle using the bottom edge of an asymmetric frustum',
+          () => {
+            const camera = new PerspectiveCamera();
+            const near = 0.1;
+            const bottom = -Math.tan(10 * Math.PI / 180) * near;
+            const top = Math.tan(30 * Math.PI / 180) * near;
+            camera.projectionMatrix.makePerspective(
+                -near, near, top, bottom, near, 100);
+            arRenderer.onWebXRFrame(
+                0, new MockXRFrame(arRenderer.currentSession!, camera));
+
+            const expected = 10 * 0.9 * Math.PI / 180;
+            expect(capturedOptions).to.not.be.null;
+            expect(capturedOptions!.offsetRay!.direction.y)
+                .to.be.closeTo(-Math.sin(expected), epsilon);
+            expect(capturedOptions!.offsetRay!.direction.z)
+                .to.be.closeTo(-Math.cos(expected), epsilon);
+          });
+
+      test(
+          'falls back to 20 degrees when projection matrix is degenerate',
+          () => {
+            const camera = new PerspectiveCamera();
+            camera.projectionMatrix.elements[5] = 0;
+            arRenderer.onWebXRFrame(
+                0, new MockXRFrame(arRenderer.currentSession!, camera));
+
+            const expected = 20 * Math.PI / 180;
+            expect(capturedOptions).to.not.be.null;
+            expect(capturedOptions!.offsetRay!.direction.y)
+                .to.be.closeTo(-Math.sin(expected), epsilon);
+            expect(capturedOptions!.offsetRay!.direction.z)
+                .to.be.closeTo(-Math.cos(expected), epsilon);
+          });
+
+      test('requests the initial hit test source only once', () => {
+        const frame = new MockXRFrame(arRenderer.currentSession!);
+        arRenderer.onWebXRFrame(0, frame);
+        arRenderer.onWebXRFrame(16, frame);
+        expect(requestCount).to.be.equal(1);
       });
     });
   });

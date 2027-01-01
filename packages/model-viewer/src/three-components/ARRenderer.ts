@@ -40,6 +40,20 @@ const ROTATION_RATE = 1.5;
 // assumption for the start of the session and UI will lack landscape mode to
 // encourage upright use.
 const HIT_ANGLE_DEG = 20;
+const HIT_ANGLE_MARGIN = 0.9;
+
+function getInitialHitAngle(projectionMatrix: ArrayLike<number>): number {
+  const defaultRadians = HIT_ANGLE_DEG * Math.PI / 180;
+  // Column-major perspective matrix: y_ndc = (m5 * y + m9 * z) / (-z).
+  // Solving y_ndc = -1 for y / (-z) = -tan(theta) gives (1 - m9) / m5.
+  const m5 = projectionMatrix[5];
+  const m9 = projectionMatrix[9];
+  if (!Number.isFinite(m5) || !Number.isFinite(m9) || m5 <= 0) {
+    return defaultRadians;
+  }
+  const bottomAngle = Math.atan((1 - m9) / m5);
+  return Math.min(defaultRadians, Math.max(0, bottomAngle * HIT_ANGLE_MARGIN));
+}
 const SCALE_SNAP = 0.2;
 // For automatic dynamic viewport scaling, don't let the scale drop below this
 // limit.
@@ -137,6 +151,8 @@ export class ARRenderer extends EventDispatcher<
   private oldShadowIntensity: number|null = null;
   private frame: XRFrame|null = null;
   private initialHitSource: XRHitTestSource|null = null;
+  private viewerRefSpace: XRReferenceSpace|null = null;
+  private initialHitSourceRequested = false;
   private transientHitTestSource: XRTransientInputHitTestSource|null = null;
   private inputSource: XRInputSource|null = null;
   private _presentedScene: ModelScene|null = null;
@@ -292,7 +308,8 @@ export class ARRenderer extends EventDispatcher<
     exitButton.addEventListener('click', this.onExitWebXRButtonContainerClick);
     this.exitWebXRButtonContainer = exitButton;
 
-    const viewerRefSpace = await currentSession.requestReferenceSpace('viewer');
+    this.viewerRefSpace = await currentSession.requestReferenceSpace('viewer');
+    this.initialHitSourceRequested = false;
 
     this.xrMode = (currentSession as any).interactionMode;
 
@@ -312,20 +329,6 @@ export class ARRenderer extends EventDispatcher<
     this.oldTarget.copy(scene.getTarget());
 
     scene.element.addEventListener('load', this.onUpdateScene);
-
-    // Create hit test source for all modes (will be used differently based on
-    // mode and state)
-    const radians = HIT_ANGLE_DEG * Math.PI / 180;
-    const ray = this.placeOnWall === true ?
-        undefined :
-        new XRRay(
-            new DOMPoint(0, 0, 0),
-            {x: 0, y: -Math.sin(radians), z: -Math.cos(radians)});
-    currentSession
-        .requestHitTestSource!
-        ({space: viewerRefSpace, offsetRay: ray})!.then(hitTestSource => {
-          this.initialHitSource = hitTestSource;
-        });
 
     if (this.xrMode !== XRMode.SCREEN_SPACE) {
       this.setupXRControllers();
@@ -691,6 +694,8 @@ export class ARRenderer extends EventDispatcher<
       hitSourceInitial.cancel();
       this.initialHitSource = null;
     }
+    this.viewerRefSpace = null;
+    this.initialHitSourceRequested = false;
 
     if (this.placementBox != null) {
       this.placementBox!.dispose();
@@ -1308,6 +1313,34 @@ export class ARRenderer extends EventDispatcher<
     this.presentedScene!.renderShadow(this.threeRenderer);
   }
 
+  private requestInitialHitTestSource(view: XRView) {
+    const currentSession = this.currentSession;
+    const viewerRefSpace = this.viewerRefSpace;
+    if (currentSession == null || viewerRefSpace == null ||
+        this.initialHitSourceRequested) {
+      return;
+    }
+    this.initialHitSourceRequested = true;
+
+    // Create hit test source for all modes (will be used differently based on
+    // mode and state)
+    const radians = getInitialHitAngle(view.projectionMatrix);
+    const ray = this.placeOnWall === true ?
+        undefined :
+        new XRRay(
+            new DOMPoint(0, 0, 0),
+            {x: 0, y: -Math.sin(radians), z: -Math.cos(radians)});
+    currentSession
+        .requestHitTestSource!
+        ({space: viewerRefSpace, offsetRay: ray})!.then(hitTestSource => {
+          if (this.currentSession !== currentSession) {
+            hitTestSource.cancel();
+            return;
+          }
+          this.initialHitSource = hitTestSource;
+        });
+  }
+
   /**
    * Only public to make it testable.
    */
@@ -1361,6 +1394,7 @@ export class ARRenderer extends EventDispatcher<
       this.updateView(view);
 
       if (isFirstView) {
+        this.requestInitialHitTestSource(view);
         this.handleFirstView(frame, time);
         isFirstView = false;
       }
