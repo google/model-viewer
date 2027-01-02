@@ -422,6 +422,22 @@ suite('SmoothControls', () => {
               expect(controls.getFieldOfView()).to.be.greaterThan(zoomedInFov);
             });
 
+        test('PageDown zooms in and PageUp zooms out by default', () => {
+          element.focus();
+          controls.setFieldOfView(20);
+          settleControls(controls);
+          const initialFov = controls.getFieldOfView();
+
+          dispatchSyntheticEvent(element, 'keydown', {key: 'PageDown'});
+          settleControls(controls);
+          const zoomedInFov = controls.getFieldOfView();
+          expect(zoomedInFov).to.be.lessThan(initialFov);
+
+          dispatchSyntheticEvent(element, 'keydown', {key: 'PageUp'});
+          settleControls(controls);
+          expect(controls.getFieldOfView()).to.be.greaterThan(zoomedInFov);
+        });
+
         test(
             'reverses keyboard zoom direction when zoomSensitivity is negative',
             () => {
