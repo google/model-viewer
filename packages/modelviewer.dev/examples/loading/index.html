@@ -559,9 +559,9 @@
           <div class="wrapper">
             <h4 id="intro">
               <span class="font-medium">Use a11y.</span>
-              Improve accessibility, by adding a11y attribute to the
-              model-viewer element. To have more descriptive translations to
-              improve screen reader capability.
+              Use the <code>a11y</code> attribute to translate the interaction prompt and
+              describe the model from different angles for screen reader users.
+              See also <a href="#keyboardControls">keyboard and camera controls</a>.
             </h4>
             <div class="heading">
               <h2 class="demo-title">A11Y defined translations</h2>
@@ -656,6 +656,112 @@
                       LastResort;
                     font-size: 36px;
                     text-align: center;
+                  }
+                </style>
+              </template>
+            </example-snippet>
+          </div>
+        </div>
+      </div>
+
+      <div class="sample">
+        <div id="keyboardControls" class="demo"></div>
+        <div class="content">
+          <div class="wrapper">
+            <h4>
+              <span class="font-medium">Keyboard and camera controls.</span>
+              Show the shortcuts for <code>camera-controls</code> next to the model.
+              Native buttons also let visitors explore without dragging or using a keyboard shortcut.
+            </h4>
+            <example-snippet stamp-to="keyboardControls" highlight-as="html">
+              <template>
+                <div class="camera-demo">
+                  <details>
+                    <summary>Keyboard shortcuts</summary>
+                    <p>Press <kbd>Tab</kbd> to focus the model and again to reach the buttons.</p>
+                    <ul>
+                      <li><kbd>Arrow keys</kbd> rotate the view.</li>
+                      <li><kbd>Shift</kbd> + <kbd>Arrow keys</kbd> pan the view.</li>
+                      <li><kbd>Page Down</kbd> zooms in. <kbd>Page Up</kbd> zooms out.</li>
+                    </ul>
+                  </details>
+                  <model-viewer id="keyboard-viewer" camera-controls touch-action="pan-y"
+                    src="../../shared-assets/models/Astronaut.glb" alt="An astronaut in a spacesuit"
+                    shadow-intensity="1" interaction-prompt="none"></model-viewer>
+                  <div role="group" aria-label="Camera controls">
+                    <button type="button" id="orbit-left">Rotate left</button>
+                    <button type="button" id="orbit-right">Rotate right</button>
+                    <button type="button" id="zoom-in">Zoom in</button>
+                    <button type="button" id="zoom-out">Zoom out</button>
+                    <button type="button" id="reset-view">Reset view</button>
+                  </div>
+                </div>
+                <script type="module">
+                  const viewer = document.querySelector('#keyboard-viewer');
+                  const rotate = (angle) => {
+                    const orbit = viewer.getCameraOrbit();
+                    orbit.theta += angle;
+                    viewer.cameraOrbit = orbit.toString();
+                  };
+
+                  document.querySelector('#orbit-left').onclick = () => rotate(Math.PI / 4);
+                  document.querySelector('#orbit-right').onclick = () => rotate(-Math.PI / 4);
+                  document.querySelector('#zoom-in').onclick = () => viewer.zoom(1);
+                  document.querySelector('#zoom-out').onclick = () => viewer.zoom(-1);
+                  document.querySelector('#reset-view').onclick = () => {
+                    viewer.cameraOrbit = '0deg 75deg 105%';
+                    viewer.cameraTarget = 'auto auto auto';
+                    viewer.fieldOfView = 'auto';
+                  };
+                </script>
+                <style>
+                  #keyboardControls {
+                    min-height: 36rem;
+                  }
+
+                  @media (max-height: 36rem) {
+                    #keyboardControls {
+                      position: relative;
+                    }
+                  }
+
+                  .camera-demo {
+                    display: grid;
+                    grid-template-rows: auto minmax(0, 1fr) auto;
+                    width: 100%;
+                    height: 100%;
+                  }
+
+                  .camera-demo model-viewer {
+                    width: 100%;
+                    height: 100%;
+                    background: #eee;
+                  }
+
+                  .camera-demo details,
+                  .camera-demo [role="group"] {
+                    padding: 0.75rem;
+                    background: white;
+                  }
+
+                  .camera-demo summary {
+                    cursor: pointer;
+                    font-weight: 500;
+                    width: fit-content;
+                    margin: auto;
+                    line-height: 2rem;
+                  }
+
+                  .camera-demo [role="group"] {
+                    display: flex;
+                    flex-wrap: wrap;
+                    justify-content: center;
+                  }
+
+                  .camera-demo button {
+                    min-height: 40px;
+                    font-size: 1rem;
+                    border: 1px solid #607d8b;
                   }
                 </style>
               </template>
